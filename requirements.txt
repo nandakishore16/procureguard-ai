@@ -1,0 +1,21 @@
+# ProcureGuard AI runtime dependencies (Python 3.12).
+# Keep this file aligned with [project].dependencies in pyproject.toml.
+# Versions below are the verified Phase 1 installation set.
+#
+# Install:
+#   python -m pip install -r requirements.txt
+#
+# For tests and linting use requirements-dev.txt.
+
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+google-genai==3.7.0
+langgraph==1.2.25
+fastmcp==4.2.7
+pymupdf==1.28.2
+pandas==2.3.3
+langfuse==5.3.0
+python-multipart==0.0.34
+gradio==6.33.0

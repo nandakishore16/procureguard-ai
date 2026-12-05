@@ -1,0 +1,75 @@
+"""FastAPI application factory for ProcureGuard AI."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from procureguard.api.routes.health import router as health_router
+from procureguard.config import Settings, get_settings
+from procureguard.core.logging import configure_logging
+
+logger = logging.getLogger(__name__)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build and configure the FastAPI application.
+
+    Args:
+        settings: Optional settings override, useful for tests and embedding.
+            Defaults to the process-wide cached settings.
+
+    Returns:
+        A configured FastAPI application.
+    """
+    resolved = settings or get_settings()
+    configure_logging(resolved.log_level)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        resolved.ensure_local_directories()
+        logger.info(
+            "Starting %s v%s (environment=%s, gemini_configured=%s)",
+            resolved.app_name,
+            resolved.app_version,
+            resolved.environment,
+            resolved.gemini_configured,
+        )
+        yield
+        logger.info("Stopping %s v%s", resolved.app_name, resolved.app_version)
+
+    docs_enabled = resolved.environment != "production"
+    app = FastAPI(
+        title=resolved.app_name,
+        version=resolved.app_version,
+        description=(
+            "Evidence-backed multi-agent construction procurement intelligence. "
+            "Read-only decision support; no real procurement transactions."
+        ),
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved
+    app.include_router(health_router)
+
+    @app.get("/", include_in_schema=False)
+    async def service_root() -> dict[str, str]:
+        """Return minimal service discovery information."""
+        body = {
+            "service": resolved.app_name,
+            "version": resolved.app_version,
+            "health": "/health",
+        }
+        if docs_enabled:
+            body["docs"] = "/docs"
+        return body
+
+    return app
+
+
+app = create_app()
