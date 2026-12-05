@@ -1,0 +1,47 @@
+[
+  {
+    "po_id": "PO-SYN-2026-014",
+    "supplier_id": "SUP-ATLAS",
+    "issued_date": "2026-09-15",
+    "status": "historical",
+    "total": "240000.00",
+    "currency": "USD",
+    "line_count": 1,
+    "notes": [
+      "SYNTHETIC historical record supplied for context only.",
+      "Read-only: ProcureGuard never creates, approves, or transmits purchase orders."
+    ],
+    "read_only": true,
+    "synthetic": true
+  },
+  {
+    "po_id": "PO-SYN-2026-021",
+    "supplier_id": "SUP-COBALT",
+    "issued_date": "2026-10-02",
+    "status": "historical",
+    "total": "180000.00",
+    "currency": "USD",
+    "line_count": 1,
+    "notes": [
+      "SYNTHETIC historical record supplied for context only.",
+      "Read-only: no procurement transaction is performed."
+    ],
+    "read_only": true,
+    "synthetic": true
+  },
+  {
+    "po_id": "PO-SYN-2026-030",
+    "supplier_id": "SUP-BEACON",
+    "issued_date": "2026-10-20",
+    "status": "cancelled",
+    "total": "182000.00",
+    "currency": "USD",
+    "line_count": 1,
+    "notes": [
+      "SYNTHETIC cancelled record supplied for context only.",
+      "Read-only historical data."
+    ],
+    "read_only": true,
+    "synthetic": true
+  }
+]

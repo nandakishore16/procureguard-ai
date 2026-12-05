@@ -1,1 +1,5 @@
-"""Specification and Submittal Compliance Agent — planned for Phase 5; not implemented."""
+"""Specification and Submittal Compliance Agent."""
+
+from procureguard.agents.compliance.agent import ComplianceAgent, run
+
+__all__ = ["ComplianceAgent", "run"]

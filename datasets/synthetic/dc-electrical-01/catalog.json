@@ -1,0 +1,106 @@
+{
+  "catalog_id": "CAT-SYN-DC-01",
+  "synthetic": true,
+  "source_note": "SYNTHETIC product catalog. Product identifiers, manufacturers, attributes, and prices are fictional and are not verified real-world data.",
+  "entries": [
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-UPS-550",
+      "manufacturer": "VoltForge (Synthetic)",
+      "category": "ups",
+      "description": "550 kVA double-conversion UPS module",
+      "attributes": {
+        "rating_kva": "550",
+        "efficiency_percent": "96.5",
+        "topology": "double_conversion"
+      },
+      "unit": "ea",
+      "reference_price": "46000.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    },
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-UPS-500A",
+      "manufacturer": "AmpereWorks (Synthetic)",
+      "category": "ups",
+      "description": "500 kVA modular UPS module",
+      "attributes": {
+        "rating_kva": "500",
+        "efficiency_percent": "96.1",
+        "topology": "modular"
+      },
+      "unit": "ea",
+      "reference_price": "43800.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    },
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-XFMR-2500",
+      "manufacturer": "CoreLine (Synthetic)",
+      "category": "transformer",
+      "description": "2500 kVA dry-type transformer",
+      "attributes": {
+        "rating_kva": "2500",
+        "impedance_percent": "5.75",
+        "type": "dry_type"
+      },
+      "unit": "ea",
+      "reference_price": "99000.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    },
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-ATS-4000",
+      "manufacturer": "SwitchPath (Synthetic)",
+      "category": "ats",
+      "description": "4000 A automatic transfer switch",
+      "attributes": {
+        "transfer_ms": "95",
+        "rating_a": "4000"
+      },
+      "unit": "ea",
+      "reference_price": "59000.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    },
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-SWGR-MV",
+      "manufacturer": "GridSafe (Synthetic)",
+      "category": "switchgear",
+      "description": "MV switchgear lineup",
+      "attributes": {
+        "standard": "UL 1558",
+        "voltage_kv": "15"
+      },
+      "unit": "lot",
+      "reference_price": "248000.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    },
+    {
+      "catalog_id": "CAT-SYN-DC-01",
+      "product_id": "SYN-PDU-800",
+      "manufacturer": "RackFlow (Synthetic)",
+      "category": "pdu",
+      "description": "800 kVA row-level PDU",
+      "attributes": {
+        "rating_kva": "800",
+        "efficiency_percent": "98.0"
+      },
+      "unit": "ea",
+      "reference_price": "27000.00",
+      "currency": "USD",
+      "synthetic": true,
+      "source_note": "Synthetic catalog entry; not a verified real-world product."
+    }
+  ]
+}

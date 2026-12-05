@@ -1,0 +1,41 @@
+{
+  "rfq_id": "SYN-RFQ-2026-014",
+  "project_name": "Aurora-9 Data Center Electrical Package (Synthetic)",
+  "issued_date": "2026-12-01",
+  "required_on_site_date": "2027-03-15",
+  "currency": "USD",
+  "line_items": [
+    {
+      "line_id": "RFQ-01",
+      "description": "UPS module",
+      "quantity": "4",
+      "unit": "ea",
+      "required_specs": ["RQ-01", "RQ-02"]
+    },
+    {
+      "line_id": "RFQ-02",
+      "description": "Dry-type transformer",
+      "quantity": "2",
+      "unit": "ea",
+      "required_specs": ["RQ-03", "RQ-04"]
+    },
+    {
+      "line_id": "RFQ-03",
+      "description": "Automatic transfer switch",
+      "quantity": "2",
+      "unit": "ea",
+      "required_specs": ["RQ-05"]
+    },
+    {
+      "line_id": "RFQ-04",
+      "description": "MV switchgear lineup",
+      "quantity": "1",
+      "unit": "lot",
+      "required_specs": ["RQ-06", "RQ-07"]
+    }
+  ],
+  "notes": [
+    "SYNTHETIC RFQ: this is not a real project or a real request for quotation.",
+    "All equipment shall be delivered to the site by the required on-site date."
+  ]
+}

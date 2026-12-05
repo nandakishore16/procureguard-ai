@@ -1,1 +1,5 @@
-"""Procurement Governance and Reviewer Agent — planned for Phase 7; not implemented."""
+"""Procurement Governance and Reviewer Agent."""
+
+from procureguard.agents.governance.agent import GovernanceAgent, run
+
+__all__ = ["GovernanceAgent", "run"]

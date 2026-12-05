@@ -3,8 +3,14 @@
 **Challenge:** Kaya AI Grand Challenge 2026, Track 03 — Vertical Agents
 **Official brief:** <https://kaya-ai-grand-challenge.devpost.com/>
 **Submission deadline:** December 6, 2026, 11:45 PM IST
-**Current status:** Phase 1 verified complete on December 5, 2026. Phase 2 has not
-started; specialist agents remain unimplemented.
+**Current status (December 5, 2026):** Phase 1 verified complete. Phase 2 shared
+contracts, evidence ledger, deterministic confidence, synthetic dataset, and
+ingestion are implemented. Phase 3 Document Intelligence is implemented with a
+deterministic path and an optional, configuration-gated Gemini path. The Bid Leveling,
+Compliance, Schedule/Delivery Risk, Governance/Reviewer, and Product Discovery
+services are implemented as independently callable Python agents with validated
+envelopes. MCP registration, FastAPI analysis endpoints, LangGraph orchestration,
+SQLite persistence, Gradio, Langfuse, and Docker packaging remain future work.
 
 The roadmap is ordered by dependency, not by calendar. Each phase has a gate: do
 not start the next phase until the acceptance criteria are verified. In the final
@@ -100,12 +106,28 @@ with safe configuration and a working FastAPI health endpoint.
 
 **Acceptance criteria**
 
-- [ ] Every shared model has unit tests for valid and invalid payloads.
-- [ ] Findings with dangling evidence IDs are rejected.
-- [ ] Confidence is reproducible from the same evidence and validation results.
-- [ ] Synthetic data is labeled in filenames, metadata, README, and API responses.
-- [ ] No real vendor names, real prices, or real product identifiers are used.
-- [ ] Schema version is present in every envelope.
+- [x] Every shared model has unit tests for valid and invalid payloads.
+- [x] Findings with dangling evidence IDs are rejected.
+- [x] Confidence is reproducible from the same evidence and validation results.
+- [x] Synthetic data is labeled in filenames, metadata, README, and service payloads.
+- [x] No real vendor names, real prices, or real product identifiers are used.
+- [x] Schema version is present in every request/result/error envelope.
+
+**Phase 2 verification evidence (December 5, 2026)**
+
+- Contracts: pydantic v2 `StrictModel` with `extra="forbid"`, `Decimal` money/rates,
+  timezone-aware UTC timestamps, `SCHEMA_VERSION = "1.0.0"`.
+- Evidence ledger: stable document/page/table/row/line/field IDs, duplicate rejection,
+  locator and quote validation, and dangling-citation rejection on agent results.
+- Confidence: fixed weights (0.30 source completeness, 0.25 extraction confidence,
+  0.25 rule coverage, 0.20 cross-source consistency); model signals are capped by the
+  deterministic extraction quality and can never raise the score above it.
+- Synthetic pack: `datasets/synthetic/dc-electrical-01/` with RFQ, three supplier
+  quotations, nine requirements, submittals, six-task dependent schedule, excluded
+  scope, read-only purchase-order records, catalog, and page text. All data is labeled
+  synthetic.
+- Ingestion: PDF via `import pymupdf`, CSV, XLSX via pandas/openpyxl, JSON, and text;
+  tests create real PDF/XLSX fixtures locally with no network.
 
 ---
 
@@ -126,13 +148,26 @@ facts without fabrication.
 
 **Acceptance criteria**
 
-- [ ] Extracts text and tables from the synthetic pack deterministically.
-- [ ] Every material extracted fact has a valid page/table/row evidence reference.
-- [ ] A citation that cannot be matched to source content is rejected.
-- [ ] No fabricated vendor, product ID, price, or clause appears in outputs.
-- [ ] Missing pages/tables trigger an escalation, not a guess.
-- [ ] Token usage, latency, and estimated cost are recorded for model calls.
-- [ ] Agent is callable as an independent MCP tool with validated JSON.
+- [x] Extracts text and tables from the synthetic pack deterministically.
+- [x] Every material extracted fact has a valid page/table/row evidence reference.
+- [x] A citation that cannot be matched to source content is rejected.
+- [x] No fabricated vendor, product ID, price, or clause appears in outputs.
+- [x] Missing pages/tables trigger an escalation, not a guess.
+- [x] Token usage, latency, and estimated cost are recorded for model calls.
+- [ ] Agent is registered as an independent MCP tool with validated JSON (agent
+      function is independently callable now; MCP registration is Phase 8).
+
+**Phase 3 verification evidence (December 5, 2026)**
+
+- Deterministic extraction supports supplier, quotation, product, quantity, unit,
+  unit price, dates, standards, clauses, requirements, delivery lead time, and
+  currency patterns.
+- Optional Gemini extraction uses a Pydantic response schema, and every model fact is
+  rejected unless its page exists and its quote appears in supplied page text.
+- Malformed model output produces `model_output_rejected`; unmatched quotes produce
+  `invalid_evidence`. Neither path invents a fact.
+- Deterministic runs report `model_calls=0`, null tokens, and zero estimated cost.
+  Model runs report only provider-supplied token counts and configured pricing.
 
 ---
 
@@ -155,12 +190,13 @@ assumptions.
 
 **Acceptance criteria**
 
-- [ ] All money math uses `Decimal` and is unit-tested for rounding and edge cases.
-- [ ] Known synthetic scenarios produce reproducible rankings.
-- [ ] Bids with missing or incompatible line items are not silently ranked.
-- [ ] Every ranking claim cites bid evidence.
-- [ ] Human review is triggered for material assumptions.
-- [ ] Agent is independently callable through MCP with validated JSON.
+- [x] All money math uses `Decimal` and is unit-tested for rounding and edge cases.
+- [x] Known synthetic scenarios produce reproducible rankings.
+- [x] Bids with missing or incompatible line items are not silently ranked.
+- [x] Every ranking claim cites bid evidence.
+- [x] Human review is triggered for material assumptions.
+- [ ] Agent is registered through MCP with validated JSON (Python entry point is
+      independently callable now; MCP registration is Phase 8).
 
 ---
 
@@ -182,12 +218,13 @@ with deterministic rules and explicit uncertainty.
 
 **Acceptance criteria**
 
-- [ ] Each compliance result maps to a requirement ID and evidence.
-- [ ] Missing submittals are marked unverifiable and escalated.
-- [ ] Contradictory sources are detected and never averaged into a compliant result.
-- [ ] Deterministic rule tests cover pass, fail, and unknown paths.
-- [ ] No standard or certification is invented.
-- [ ] Agent is independently callable through MCP with validated JSON.
+- [x] Each compliance result maps to a requirement ID and evidence.
+- [x] Missing submittals are marked unverifiable and escalated.
+- [x] Contradictory sources are detected and never averaged into a compliant result.
+- [x] Deterministic rule tests cover pass, fail, and unknown paths.
+- [x] No standard or certification is invented.
+- [ ] Agent is registered through MCP with validated JSON (Python entry point is
+      independently callable now; MCP registration is Phase 8).
 
 ---
 
@@ -208,12 +245,13 @@ procurement constraints.
 
 **Acceptance criteria**
 
-- [ ] Date math is deterministic and covered by boundary tests.
-- [ ] Negative float and impossible sequences are detected.
-- [ ] Risk scores are explainable from named components.
-- [ ] Every date and lead time cites evidence.
-- [ ] Missing schedule data triggers escalation.
-- [ ] Agent is independently callable through MCP with validated JSON.
+- [x] Date math is deterministic and covered by boundary tests.
+- [x] Negative float and impossible sequences are detected.
+- [x] Risk scores are explainable from named components.
+- [x] Every date and lead time cites evidence.
+- [x] Missing schedule data triggers escalation.
+- [ ] Agent is registered through MCP with validated JSON (Python entry point is
+      independently callable now; MCP registration is Phase 8).
 
 ---
 
@@ -236,12 +274,35 @@ to a human reviewer with an auditable decision.
 
 **Acceptance criteria**
 
-- [ ] Governance cannot approve a case with a blocking escalation.
-- [ ] Contradictions between agents are surfaced, not hidden.
-- [ ] Every decision is reproducible from persisted evidence and rule versions.
+- [x] Governance cannot approve a case with a blocking escalation.
+- [x] Contradictions between agents are surfaced, not hidden.
+- [ ] Every decision is reproducible from persisted evidence and rule versions
+      (deterministic in memory; SQLite persistence is Phase 8).
 - [ ] Human reviewer actions are recorded with timestamp and rationale.
-- [ ] End-to-end synthetic scenario reaches a correct reviewed decision.
-- [ ] Graph failure paths fail closed and preserve a safe audit record.
+- [ ] End-to-end synthetic scenario reaches a correct reviewed decision (it reaches a
+      deterministic `recommend_for_review`; reviewer capture is Phase 8).
+- [ ] Graph failure paths fail closed and preserve a safe audit record (the plain
+      deterministic workflow fails closed; LangGraph plus audit persistence is Phase 8).
+
+**Phase 4–7 verification evidence (December 5, 2026)**
+
+- Bid Leveling computes evaluated totals as priced included lines + applicable tax +
+  applicable freight + explicitly excluded scope. Synthetic totals are Atlas
+  `786,487.50 USD`, Cobalt `813,200.00 USD`; Beacon is not rankable because its
+  switchgear line has no price. Atlas ranks lowest but is not recommended because of
+  mandatory compliance failures.
+- Compliance finds Atlas non-compliant on ATS transfer time (`120 ms` > `100 ms`) and
+  contradictory on transformer impedance (submittal `5.75` versus quotation note
+  `5.90`). Beacon is non-compliant on UPS efficiency and impedance and is missing a
+  switchgear response. Cobalt has no mandatory violations on the supplied submittal.
+- Schedule Risk computes Atlas promised `2027-04-06` (22 days late), Beacon
+  `2027-06-01` (late), and Cobalt `2027-03-09` (on time) against `2027-03-15`, and
+  propagates downstream task exposure through the dependency graph.
+- Governance recommends Cobalt for **human review** despite Atlas's lower evaluated
+  price. It never approves, never issues a purchase order, and rejects non-read-only
+  purchase-order records or transaction-execution requests.
+- Product Discovery searches only supplied catalog entries, labels synthetic data,
+  and returns `no_catalog_match` rather than inventing a product.
 
 ---
 
@@ -283,37 +344,38 @@ to a human reviewer with an auditable decision.
 
 | # | Deliverable | Target phase | Status |
 |---|---|---|---|
-| 1 | Five specialist agents, each independently callable via MCP | 3–8 | Not started |
-| 2 | Shared validated JSON input/output schemas | 2 | Not started |
-| 3 | Document/page/row evidence references on material claims | 2–7 | Not started |
-| 4 | Evidence-based confidence scores | 2–7 | Not started |
-| 5 | Human escalation for missing/contradictory/insufficient evidence | 2–7 | Not started |
-| 6 | No fabricated facts, vendors, IDs, or citations | All | Guardrails in AGENTS.md |
-| 7 | Explicitly labeled synthetic procurement datasets | 2 | Not started |
-| 8 | Deterministic financial and compliance calculations | 4–7 | Not started |
-| 9 | Model, token, cost, and latency tracking | 8 | Config placeholders only |
-| 10 | Unseen-input support without hardcoded answers | 3–8 | Not started |
-| 11 | Read-only behavior; no real procurement transactions | All | Guardrails in AGENTS.md |
+| 1 | Five specialist agents, each independently callable via MCP | 3–8 | Python entry points complete; MCP registration pending |
+| 2 | Shared validated JSON input/output schemas | 2 | Complete (verified 2026-12-05) |
+| 3 | Document/page/row evidence references on material claims | 2–7 | Complete (verified 2026-12-05) |
+| 4 | Evidence-based confidence scores | 2–7 | Complete (verified 2026-12-05) |
+| 5 | Human escalation for missing/contradictory/insufficient evidence | 2–7 | Complete (verified 2026-12-05) |
+| 6 | No fabricated facts, vendors, IDs, or citations | All | Guardrails and tests (verified 2026-12-05) |
+| 7 | Explicitly labeled synthetic procurement datasets | 2 | Complete (verified 2026-12-05) |
+| 8 | Deterministic financial and compliance calculations | 4–7 | Complete (verified 2026-12-05) |
+| 9 | Model, token, cost, and latency tracking | 8 | Local telemetry complete; Langfuse pending |
+| 10 | Unseen-input support without hardcoded answers | 3–8 | Tested with unseen pack/suppliers (verified 2026-12-05) |
+| 11 | Read-only behavior; no real procurement transactions | All | Guardrails and tests (verified 2026-12-05) |
 | 12 | Secure environment variables; no committed secrets | 1 | Complete (verified 2026-12-05) |
-| 13 | FastAPI service and health endpoint | 1, 8 | Phase 1 complete (verified 2026-12-05) |
-| 14 | LangGraph orchestration | 7 | Not started |
+| 13 | FastAPI service and health endpoint | 1, 8 | Phase 1 complete; analysis endpoints pending |
+| 14 | LangGraph orchestration | 7 | Plain deterministic workflow complete; LangGraph pending |
 | 15 | SQLite persistence | 8 | Not started |
 | 16 | Gradio reviewer UI | 8 | Not started |
 | 17 | Langfuse observability integration | 8 | Not started |
 | 18 | Docker packaging | 8 | Not started |
-| 19 | Pytest coverage: unit, contract, integration, end-to-end | 1–8 | Health smoke test only |
-| 20 | Documentation, demo script, and honest limitations | 8 | Phase 1 README only |
+| 19 | Pytest coverage: unit, contract, integration, end-to-end | 1–8 | 108 tests passing (verified 2026-12-05) |
+| 20 | Documentation, demo script, and honest limitations | 8 | README/ROADMAP/AGENTS updated; demo script pending |
 
 ## MVP cut line
 
 If time is short, the minimum credible submission is:
 
 1. Phases 1–2 complete.
-2. Document Intelligence, Bid Leveling, and Governance implemented end-to-end.
-3. All five MCP tools registered, with the unimplemented ones returning explicit
-   `not_implemented` errors rather than false results.
+2. Document Intelligence, Bid Leveling, Compliance, Schedule Risk, and Governance
+   implemented end-to-end (complete as Python services on December 5, 2026).
+3. All five specialist agents plus Product Discovery registered as MCP tools, with
+   malformed requests returning structured errors rather than fabricated results.
 4. Synthetic dataset, evidence validation, deterministic financial math, escalation,
-   telemetry, Docker, and an honest README.
+   telemetry, Docker, and an honest README. Docker and MCP registration remain to do.
 
 Never replace a missing agent with a fabricated answer just to make a demo look
 complete.

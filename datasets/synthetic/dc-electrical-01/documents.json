@@ -1,0 +1,104 @@
+[
+  {
+    "document_id": "DOC-RFQ-001",
+    "document_type": "rfq",
+    "title": "Synthetic RFQ SYN-RFQ-2026-014",
+    "revision": "A",
+    "issued_date": "2026-12-01",
+    "supplier_id": null,
+    "source_path": "synthetic://dc-electrical-01/rfq.json",
+    "synthetic": true,
+    "metadata": {"classification": "SYNTHETIC"},
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "ProcureGuard Synthetic Data Center Electrical Procurement - RFQ SYN-RFQ-2026-014\nProject: Aurora-9 Data Center Electrical Package (Synthetic)\nIssued date: 2026-12-01\nRequired on site date: 2027-03-15\nCurrency: USD\nClause 1: Supplier shall provide all equipment listed in this RFQ.\nLine 1: UPS module, quantity 4, unit ea, product SYN-UPS-500.\nLine 2: Dry-type transformer, quantity 2, unit ea, product SYN-XFMR-2500.\nLine 3: Automatic transfer switch, quantity 2, unit ea, product SYN-ATS-4000.\nLine 4: MV switchgear lineup, quantity 1, unit lot, product SYN-SWGR-MV.\nClause 2: All equipment shall be delivered to site by the required on site date.\nSYNTHETIC DOCUMENT: all names, identifiers, and dates are fictional.",
+        "tables": [
+          {
+            "table_id": "RFQ-LINES",
+            "caption": "Requested equipment lines",
+            "headers": ["line_id", "description", "quantity", "unit", "product_code"],
+            "rows": [
+              ["RFQ-01", "UPS module", "4", "ea", "SYN-UPS-500"],
+              ["RFQ-02", "Dry-type transformer", "2", "ea", "SYN-XFMR-2500"],
+              ["RFQ-03", "Automatic transfer switch", "2", "ea", "SYN-ATS-4000"],
+              ["RFQ-04", "MV switchgear lineup", "1", "lot", "SYN-SWGR-MV"]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SPEC-001",
+    "document_type": "technical_specification",
+    "title": "Synthetic Technical Specification - Data Center Electrical",
+    "revision": "B",
+    "issued_date": "2026-12-01",
+    "supplier_id": null,
+    "source_path": "synthetic://dc-electrical-01/technical_requirements.json",
+    "synthetic": true,
+    "metadata": {"classification": "SYNTHETIC"},
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Technical Specification - Synthetic Data Center Electrical Package\nRQ-01: UPS module rating shall be at least 500 kVA. Expected value: 500 kVA. Mandatory.\nRQ-02: UPS efficiency shall be at least 96 percent. Expected value: 96 percent. Mandatory.\nRQ-03: Transformer rating shall be 2500 kVA. Expected value: 2500 kVA. Mandatory.\nRQ-04: Transformer impedance shall be 5.75 percent with tolerance 0.25 percent. Expected value: 5.75 percent. Mandatory.\nRQ-05: ATS transfer time shall be no more than 100 ms. Expected value: 100 ms. Mandatory.\nRQ-06: MV switchgear shall comply with UL 1558. Expected value: UL 1558. Mandatory.\nRQ-07: Seismic certification shall comply with IBC 2021. Expected value: IBC 2021. Mandatory.\nRQ-08: Delivery lead time shall be no more than 20 weeks. Expected value: 20 weeks. Mandatory.\nRQ-09: Warranty shall be at least 24 months. Expected value: 24 months. Non-mandatory.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-ATLAS-001",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-ATLAS-001",
+    "revision": "1",
+    "issued_date": "2026-12-01",
+    "supplier_id": "SUP-ATLAS",
+    "source_path": "synthetic://dc-electrical-01/quotations.json#SQ-ATLAS-001",
+    "synthetic": true,
+    "metadata": {"classification": "SYNTHETIC"},
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Atlas Grid Systems (Synthetic)\nQuotation: SQ-ATLAS-001\nSupplier: Atlas Grid Systems (Synthetic)\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-500 quantity 4 unit ea unit price USD 42,000.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 96,000.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 57,500.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price USD 240,000.00\nDelivery: 18 weeks\nClause: Freight included; seismic anchoring excluded.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-BEACON-001",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-BEACON-001",
+    "revision": "1",
+    "issued_date": "2026-12-01",
+    "supplier_id": "SUP-BEACON",
+    "source_path": "synthetic://dc-electrical-01/quotations.json#SQ-BEACON-001",
+    "synthetic": true,
+    "metadata": {"classification": "SYNTHETIC"},
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Beacon Power Works (Synthetic)\nQuotation: SQ-BEACON-001\nSupplier: Beacon Power Works (Synthetic)\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-500 quantity 4 unit ea unit price USD 39,500.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 91,000.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 52,000.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price pending\nDelivery: 26 weeks\nClause: Switchgear price pending; commissioning excluded.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-COBALT-001",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-COBALT-001",
+    "revision": "1",
+    "issued_date": "2026-12-01",
+    "supplier_id": "SUP-COBALT",
+    "source_path": "synthetic://dc-electrical-01/quotations.json#SQ-COBALT-001",
+    "synthetic": true,
+    "metadata": {"classification": "SYNTHETIC"},
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Cobalt Electric Supply (Synthetic)\nQuotation: SQ-COBALT-001\nSupplier: Cobalt Electric Supply (Synthetic)\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-550 quantity 4 unit ea unit price USD 45,000.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 101,500.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 61,000.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price USD 255,000.00\nDelivery: 14 weeks\nClause: Complete scope; freight included; no exclusions.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  }
+]

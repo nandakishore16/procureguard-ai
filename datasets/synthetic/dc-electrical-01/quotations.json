@@ -1,0 +1,190 @@
+[
+  {
+    "quotation_id": "SQ-ATLAS-001",
+    "supplier_id": "SUP-ATLAS",
+    "supplier_name": "Atlas Grid Systems (Synthetic)",
+    "currency": "USD",
+    "issued_date": "2026-12-01",
+    "valid_until": "2027-01-15",
+    "line_items": [
+      {
+        "line_id": "L-UPS",
+        "description": "UPS module 500 kVA",
+        "product_code": "SYN-UPS-500",
+        "quantity": "4",
+        "unit": "ea",
+        "unit_price": "42000.00",
+        "included": true,
+        "notes": ["efficiency=96.2"]
+      },
+      {
+        "line_id": "L-XFMR",
+        "description": "Dry-type transformer 2500 kVA",
+        "product_code": "SYN-XFMR-2500",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "96000.00",
+        "included": true,
+        "notes": ["impedance=5.90"]
+      },
+      {
+        "line_id": "L-ATS",
+        "description": "Automatic transfer switch 4000 A",
+        "product_code": "SYN-ATS-4000",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "57500.00",
+        "included": true,
+        "notes": ["transfer_ms=120"]
+      },
+      {
+        "line_id": "L-SWGR",
+        "description": "MV switchgear lineup",
+        "product_code": "SYN-SWGR-MV",
+        "quantity": "1",
+        "unit": "lot",
+        "unit_price": "240000.00",
+        "included": true,
+        "notes": ["standard=UL 1558"]
+      }
+    ],
+    "exclusions": [
+      {
+        "exclusion_id": "EX-SEISMIC",
+        "description": "Seismic anchoring and bracing",
+        "category": "installation",
+        "estimated_cost": "12500.00"
+      }
+    ],
+    "freight_cost": "18500.00",
+    "freight_included": true,
+    "tax_rate": "0.0825",
+    "tax_included": false,
+    "payment_terms": "Net 45",
+    "delivery_weeks": 18,
+    "notes": ["SYNTHETIC quotation.", "Freight included; seismic anchoring excluded."]
+  },
+  {
+    "quotation_id": "SQ-BEACON-001",
+    "supplier_id": "SUP-BEACON",
+    "supplier_name": "Beacon Power Works (Synthetic)",
+    "currency": "USD",
+    "issued_date": "2026-12-01",
+    "valid_until": "2027-01-10",
+    "line_items": [
+      {
+        "line_id": "L-UPS",
+        "description": "UPS module 500 kVA",
+        "product_code": "SYN-UPS-500",
+        "quantity": "4",
+        "unit": "ea",
+        "unit_price": "39500.00",
+        "included": true,
+        "notes": ["efficiency=95.8"]
+      },
+      {
+        "line_id": "L-XFMR",
+        "description": "Dry-type transformer 2500 kVA",
+        "product_code": "SYN-XFMR-2500",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "91000.00",
+        "included": true,
+        "notes": ["impedance=6.10"]
+      },
+      {
+        "line_id": "L-ATS",
+        "description": "Automatic transfer switch 4000 A",
+        "product_code": "SYN-ATS-4000",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "52000.00",
+        "included": true,
+        "notes": ["transfer_ms=95"]
+      },
+      {
+        "line_id": "L-SWGR",
+        "description": "MV switchgear lineup",
+        "product_code": "SYN-SWGR-MV",
+        "quantity": "1",
+        "unit": "lot",
+        "unit_price": null,
+        "included": true,
+        "notes": ["price pending"]
+      }
+    ],
+    "exclusions": [
+      {
+        "exclusion_id": "EX-COMMISSION",
+        "description": "Startup and commissioning services",
+        "category": "services",
+        "estimated_cost": "28000.00"
+      }
+    ],
+    "freight_cost": null,
+    "freight_included": true,
+    "tax_rate": "0.065",
+    "tax_included": false,
+    "payment_terms": "Net 60",
+    "delivery_weeks": 26,
+    "notes": ["SYNTHETIC quotation.", "Switchgear price pending; commissioning excluded."]
+  },
+  {
+    "quotation_id": "SQ-COBALT-001",
+    "supplier_id": "SUP-COBALT",
+    "supplier_name": "Cobalt Electric Supply (Synthetic)",
+    "currency": "USD",
+    "issued_date": "2026-12-01",
+    "valid_until": "2027-02-01",
+    "line_items": [
+      {
+        "line_id": "L-UPS",
+        "description": "UPS module 550 kVA",
+        "product_code": "SYN-UPS-550",
+        "quantity": "4",
+        "unit": "ea",
+        "unit_price": "45000.00",
+        "included": true,
+        "notes": ["efficiency=96.6"]
+      },
+      {
+        "line_id": "L-XFMR",
+        "description": "Dry-type transformer 2500 kVA",
+        "product_code": "SYN-XFMR-2500",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "101500.00",
+        "included": true,
+        "notes": ["impedance=5.80"]
+      },
+      {
+        "line_id": "L-ATS",
+        "description": "Automatic transfer switch 4000 A",
+        "product_code": "SYN-ATS-4000",
+        "quantity": "2",
+        "unit": "ea",
+        "unit_price": "61000.00",
+        "included": true,
+        "notes": ["transfer_ms=95"]
+      },
+      {
+        "line_id": "L-SWGR",
+        "description": "MV switchgear lineup",
+        "product_code": "SYN-SWGR-MV",
+        "quantity": "1",
+        "unit": "lot",
+        "unit_price": "255000.00",
+        "included": true,
+        "notes": ["standard=UL 1558"]
+      }
+    ],
+    "exclusions": [],
+    "freight_cost": "9500.00",
+    "freight_included": true,
+    "tax_rate": "0.07",
+    "tax_included": false,
+    "payment_terms": "Net 30",
+    "delivery_weeks": 14,
+    "notes": ["SYNTHETIC quotation.", "Complete scope with freight included."]
+  }
+]

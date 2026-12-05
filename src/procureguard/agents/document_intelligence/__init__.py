@@ -1,1 +1,5 @@
-"""Document Intelligence Agent — planned for Phase 3; not implemented."""
+"""Document Intelligence Agent."""
+
+from procureguard.agents.document_intelligence.agent import DocumentIntelligenceAgent, run
+
+__all__ = ["DocumentIntelligenceAgent", "run"]

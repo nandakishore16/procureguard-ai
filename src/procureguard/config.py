@@ -7,6 +7,7 @@ environment variables directly in feature modules. Secrets are stored as
 
 from __future__ import annotations
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -54,6 +55,11 @@ class Settings(BaseSettings):
     gemini_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     gemini_max_output_tokens: int = Field(default=4096, ge=1)
     gemini_timeout_seconds: float = Field(default=60.0, gt=0.0)
+
+    # Explicit provider pricing used for telemetry cost estimates. Defaults are
+    # zero so the application never invents a price; set from your own price sheet.
+    gemini_input_cost_per_million_usd: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
+    gemini_output_cost_per_million_usd: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
 
     # Langfuse observability (optional).
     langfuse_enabled: bool = False

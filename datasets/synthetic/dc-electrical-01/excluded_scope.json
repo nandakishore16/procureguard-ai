@@ -1,0 +1,20 @@
+[
+  {
+    "exclusion_id": "EX-SEISMIC",
+    "description": "Seismic anchoring and bracing",
+    "category": "installation",
+    "estimated_cost": "12500.00"
+  },
+  {
+    "exclusion_id": "EX-COMMISSION",
+    "description": "Startup and commissioning services",
+    "category": "services",
+    "estimated_cost": "28000.00"
+  },
+  {
+    "exclusion_id": "EX-TRANSPORT",
+    "description": "Special transport permits",
+    "category": "logistics",
+    "estimated_cost": "4500.00"
+  }
+]

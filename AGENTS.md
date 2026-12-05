@@ -139,8 +139,11 @@ procureguard-ai/
     └── contract/
 ```
 
-Phase 1 intentionally contains only the foundation. The five agent packages are
-placeholders and must not be described as implemented until they are.
+As of December 5, 2026, the five specialist agents plus Product Discovery are
+implemented as deterministic Python services with independently callable entry points
+under `src/procureguard/agents/`. MCP tool registration, FastAPI analysis routes,
+LangGraph orchestration, SQLite persistence, Gradio, Langfuse, and Docker packaging
+are still placeholders or unimplemented and must not be described as complete.
 
 ## 6. Shared contract rules
 
@@ -271,12 +274,32 @@ If PowerShell blocks activation, use the interpreter directly:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-## 12. Phase 1 status and guardrails
+## 12. Current status, scope, and guardrails
 
-Phase 1 establishes the repository, configuration, FastAPI application, health
-endpoint, and smoke test. It does **not** implement Gemini calls, MCP tools, LangGraph
-workflows, specialist agents, SQLite persistence, Gradio, or Langfuse integration.
-Those remain future-phase work described in `ROADMAP.md`.
+Track 03 work is divided into six independently callable agents plus shared
+infrastructure:
+
+- Document Intelligence extracts deterministic facts with page evidence and an
+  optional configuration-gated Gemini path. Model facts are accepted only when their
+  quote exists in supplied page text.
+- Bid Leveling normalizes units/currency, computes Decimal evaluated totals including
+  tax, freight, and excluded scope, and ranks only eligible bids.
+- Specification & Submittal Compliance checks minimum, maximum, exclusive, exact, and
+  tolerance rules, marks missing responses unverifiable, and detects contradictions.
+- Schedule & Delivery Risk validates the dependency graph, detects cycles and missing
+  tasks, and computes deterministic late-delivery exposure.
+- Procurement Governance & Reviewer validates specialist evidence, aggregates
+  findings, blocks approval on critical gaps, and returns
+  `recommend_for_review` rather than an autonomous award.
+- Product Discovery (secondary) filters and scores only supplied catalog entries.
+
+Shared contracts, evidence IDs, deterministic confidence, ingestion (PDF via
+`import pymupdf`, CSV, XLSX, JSON, text), telemetry, and a labeled synthetic
+procurement pack are implemented. `pytest` and `ruff check` pass locally without
+network access. The following remain future work and must not be claimed as
+complete: MCP tool registration, FastAPI analysis endpoints, LangGraph orchestration,
+SQLite persistence, Gradio reviewer UI, Langfuse integration, Docker packaging, and a
+live Gemini call verified against a real credential.
 
 When in doubt: preserve evidence integrity, fail toward human review, and report
 only what has actually been verified.

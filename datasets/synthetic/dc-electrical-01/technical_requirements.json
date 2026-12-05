@@ -1,0 +1,92 @@
+[
+  {
+    "requirement_id": "RQ-01",
+    "category": "ups_rating",
+    "statement": "UPS module rating shall be at least 500 kVA.",
+    "mandatory": true,
+    "expected_value": "500",
+    "unit": "kVA",
+    "tolerance": null,
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-02",
+    "category": "ups_efficiency",
+    "statement": "UPS efficiency shall be at least 96 percent at 50 percent load.",
+    "mandatory": true,
+    "expected_value": "96",
+    "unit": "percent",
+    "tolerance": null,
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-03",
+    "category": "transformer_rating",
+    "statement": "Transformer rating shall be 2500 kVA.",
+    "mandatory": true,
+    "expected_value": "2500",
+    "unit": "kVA",
+    "tolerance": null,
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-04",
+    "category": "transformer_impedance",
+    "statement": "Transformer impedance shall be 5.75 percent with tolerance 0.25 percent.",
+    "mandatory": true,
+    "expected_value": "5.75",
+    "unit": "percent",
+    "tolerance": "0.25",
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-05",
+    "category": "ats_transfer_time",
+    "statement": "ATS transfer time shall be no more than 100 ms.",
+    "mandatory": true,
+    "expected_value": "100",
+    "unit": "ms",
+    "tolerance": null,
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-06",
+    "category": "switchgear_standard",
+    "statement": "MV switchgear shall comply with UL 1558.",
+    "mandatory": true,
+    "expected_value": "UL 1558",
+    "unit": null,
+    "tolerance": null,
+    "standard_reference": "UL 1558"
+  },
+  {
+    "requirement_id": "RQ-07",
+    "category": "seismic_certification",
+    "statement": "Seismic certification shall comply with IBC 2021.",
+    "mandatory": true,
+    "expected_value": "IBC 2021",
+    "unit": null,
+    "tolerance": null,
+    "standard_reference": "IBC 2021"
+  },
+  {
+    "requirement_id": "RQ-08",
+    "category": "delivery_lead_time",
+    "statement": "Delivery lead time shall be no more than 20 weeks.",
+    "mandatory": true,
+    "expected_value": "20",
+    "unit": "weeks",
+    "tolerance": null,
+    "standard_reference": null
+  },
+  {
+    "requirement_id": "RQ-09",
+    "category": "warranty",
+    "statement": "Warranty shall be at least 24 months.",
+    "mandatory": false,
+    "expected_value": "24",
+    "unit": "months",
+    "tolerance": null,
+    "standard_reference": null
+  }
+]

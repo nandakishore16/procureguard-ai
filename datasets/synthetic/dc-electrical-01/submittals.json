@@ -1,0 +1,229 @@
+[
+  {
+    "submittal_id": "SUB-ATLAS-001",
+    "supplier_id": "SUP-ATLAS",
+    "quotation_id": "SQ-ATLAS-001",
+    "submitted_date": "2026-12-05",
+    "synthetic": true,
+    "items": [
+      {
+        "requirement_id": "RQ-01",
+        "offered_value": "500",
+        "unit": "kVA",
+        "product_code": "SYN-UPS-500",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-02",
+        "offered_value": "96.2",
+        "unit": "percent",
+        "product_code": "SYN-UPS-500",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-03",
+        "offered_value": "2500",
+        "unit": "kVA",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-04",
+        "offered_value": "5.75",
+        "unit": "percent",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-05",
+        "offered_value": "120",
+        "unit": "ms",
+        "product_code": "SYN-ATS-4000",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-06",
+        "offered_value": "UL 1558",
+        "unit": null,
+        "product_code": "SYN-SWGR-MV",
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-08",
+        "offered_value": "18",
+        "unit": "weeks",
+        "product_code": null,
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-09",
+        "offered_value": "24",
+        "unit": "months",
+        "product_code": null,
+        "manufacturer": "Atlas Grid Systems (Synthetic)",
+        "documentation_attached": true
+      }
+    ]
+  },
+  {
+    "submittal_id": "SUB-BEACON-001",
+    "supplier_id": "SUP-BEACON",
+    "quotation_id": "SQ-BEACON-001",
+    "submitted_date": "2026-12-05",
+    "synthetic": true,
+    "items": [
+      {
+        "requirement_id": "RQ-01",
+        "offered_value": "500",
+        "unit": "kVA",
+        "product_code": "SYN-UPS-500",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-02",
+        "offered_value": "95.8",
+        "unit": "percent",
+        "product_code": "SYN-UPS-500",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-03",
+        "offered_value": "2500",
+        "unit": "kVA",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-04",
+        "offered_value": "6.10",
+        "unit": "percent",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-05",
+        "offered_value": "95",
+        "unit": "ms",
+        "product_code": "SYN-ATS-4000",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-07",
+        "offered_value": "IBC 2021",
+        "unit": null,
+        "product_code": "SYN-SWGR-MV",
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-08",
+        "offered_value": "26",
+        "unit": "weeks",
+        "product_code": null,
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-09",
+        "offered_value": "12",
+        "unit": "months",
+        "product_code": null,
+        "manufacturer": "Beacon Power Works (Synthetic)",
+        "documentation_attached": true
+      }
+    ]
+  },
+  {
+    "submittal_id": "SUB-COBALT-001",
+    "supplier_id": "SUP-COBALT",
+    "quotation_id": "SQ-COBALT-001",
+    "submitted_date": "2026-12-05",
+    "synthetic": true,
+    "items": [
+      {
+        "requirement_id": "RQ-01",
+        "offered_value": "550",
+        "unit": "kVA",
+        "product_code": "SYN-UPS-550",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-02",
+        "offered_value": "96.6",
+        "unit": "percent",
+        "product_code": "SYN-UPS-550",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-03",
+        "offered_value": "2500",
+        "unit": "kVA",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-04",
+        "offered_value": "5.80",
+        "unit": "percent",
+        "product_code": "SYN-XFMR-2500",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-05",
+        "offered_value": "95",
+        "unit": "ms",
+        "product_code": "SYN-ATS-4000",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-06",
+        "offered_value": "UL 1558",
+        "unit": null,
+        "product_code": "SYN-SWGR-MV",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-07",
+        "offered_value": "IBC 2021",
+        "unit": null,
+        "product_code": "SYN-SWGR-MV",
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-08",
+        "offered_value": "14",
+        "unit": "weeks",
+        "product_code": null,
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      },
+      {
+        "requirement_id": "RQ-09",
+        "offered_value": "36",
+        "unit": "months",
+        "product_code": null,
+        "manufacturer": "Cobalt Electric Supply (Synthetic)",
+        "documentation_attached": true
+      }
+    ]
+  }
+]

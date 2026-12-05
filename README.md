@@ -3,33 +3,37 @@
 Evidence-backed multi-agent construction procurement intelligence for the
 **Kaya AI Grand Challenge 2026, Track 03 — Vertical Agents**.
 
-> **Phase 1 status:** foundation only. The repository currently provides application
-> configuration, a FastAPI health endpoint, and a smoke test. The five specialist
-> agents, MCP tools, LangGraph workflow, persistence, observability, and reviewer UI
-> are **not implemented yet**. See `ROADMAP.md`.
+> **Current status (December 5, 2026):** shared contracts, evidence ledger,
+> deterministic confidence, document ingestion, a labeled synthetic procurement pack,
+> and six independently callable Python agents are implemented and tested. MCP tool
+> registration, FastAPI analysis routes, LangGraph orchestration, persistence,
+> observability dashboards, reviewer UI, and Docker packaging are **not implemented
+> yet**. See `ROADMAP.md`.
 
-## What this project will be
+## What this project is
 
-ProcureGuard AI is a read-only decision-support platform that will let external AI
-agents call five specialist procurement agents through MCP:
+ProcureGuard AI is a read-only decision-support platform whose six specialist agents
+are designed to be exposed to external AI agents through MCP:
 
 1. Document Intelligence
 2. Bid Leveling
 3. Specification & Submittal Compliance
 4. Schedule & Delivery Risk
 5. Procurement Governance & Reviewer
+6. Product Discovery (secondary catalog lookup)
 
-Every material claim will carry document/page/row evidence, confidence derived from
+Every material claim carries document/page/row evidence, confidence derived from
 evidence completeness, and an explicit human-escalation path for missing or
-contradictory information. All bundled procurement data will be synthetic and
-clearly labeled. The platform will never contact vendors, issue purchase orders, or
-perform real procurement transactions.
+contradictory information. All bundled procurement data is synthetic and clearly
+labeled. The platform never contacts vendors, issues purchase orders, or performs real
+procurement transactions.
 
 ## Requirements
 
 - Python 3.12
 - Windows PowerShell (primary development environment)
-- No Gemini API key is required for the Phase 1 health check or tests.
+- No Gemini API key is required for the health check, the deterministic agents, or the
+  test suite. Configure Gemini only to exercise the optional extraction path.
 
 ## Quickstart (PowerShell)
 
@@ -71,19 +75,31 @@ Example health response:
 }
 ```
 
+## Synthetic analysis example (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe -c "from procureguard.services.dataset import load_synthetic_pack; from procureguard.services.workflow import run_workflow; result = run_workflow(load_synthetic_pack(), run_id='demo'); print(result.status.value); print(result.payload['governance']['recommendation'], result.payload['governance']['recommended_supplier_id'])"
+```
+
+The bundled pack is synthetic and must not be treated as real supplier or project
+data. See `datasets/synthetic/dc-electrical-01/README.md` for the scenario notes.
+
 ## Repository layout
 
 ```text
 src/procureguard/
 ├── api/            # FastAPI routes
-├── agents/         # Five specialist agent packages (placeholders in Phase 1)
-├── core/           # Logging and shared infrastructure
-├── mcp_server/     # FastMCP server (future phase)
-├── observability/  # Telemetry and Langfuse adapters (future phase)
-├── schemas/        # Shared Pydantic contracts (future phase)
-├── services/       # Deterministic engines and orchestration (future phase)
+├── agents/         # Six independently callable agent packages
+├── core/           # Errors and shared infrastructure
+├── mcp_server/     # FastMCP server (not registered yet)
+├── observability/  # Local deterministic telemetry (Langfuse pending)
+├── schemas/        # Shared Pydantic contracts
+├── services/       # Deterministic engines and workflow composition
 ├── config.py       # Central environment-backed settings
 └── main.py         # FastAPI application factory
+
+datasets/synthetic/dc-electrical-01/   # Labeled synthetic procurement pack
+tests/unit/                            # Contract, evidence, agent, and workflow tests
 ```
 
 ## Documentation

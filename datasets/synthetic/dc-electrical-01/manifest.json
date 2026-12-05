@@ -1,0 +1,21 @@
+{
+  "dataset_id": "dc-electrical-01",
+  "pack_id": "pack-dc-electrical-01",
+  "title": "Synthetic Data Center Electrical Equipment Procurement Pack",
+  "description": "Fictional data-center electrical equipment RFQ with three supplier quotations, technical requirements, submittals, a dependent project schedule, excluded scope, historical purchase-order records, and a synthetic product catalog. Created for the Kaya AI Grand Challenge 2026 Track 03 demonstration.",
+  "synthetic": true,
+  "classification": "SYNTHETIC — all vendors, product identifiers, prices, dates, and project names are fictional.",
+  "currency": "USD",
+  "projects": ["Aurora-9 Data Center Electrical Package (Synthetic)"],
+  "files": {
+    "rfq": "rfq.json",
+    "quotations": "quotations.json",
+    "technical_requirements": "technical_requirements.json",
+    "submittals": "submittals.json",
+    "schedule": "schedule.json",
+    "excluded_scope": "excluded_scope.json",
+    "purchase_orders": "purchase_orders.json",
+    "catalog": "catalog.json",
+    "documents": "documents.json"
+  }
+}

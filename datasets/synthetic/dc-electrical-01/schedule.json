@@ -1,0 +1,94 @@
+{
+  "schedule_id": "SCH-DC-001",
+  "project_start": "2026-12-01",
+  "project_finish_target": "2027-05-01",
+  "synthetic": true,
+  "tasks": [
+    {
+      "task_id": "T-PROC",
+      "name": "Procure electrical equipment",
+      "required_on_site_date": "2027-03-15",
+      "duration_days": 0,
+      "requires_equipment": true,
+      "milestone": false
+    },
+    {
+      "task_id": "T-SWGR",
+      "name": "Install MV switchgear",
+      "required_on_site_date": "2027-03-20",
+      "duration_days": 10,
+      "requires_equipment": false,
+      "milestone": false
+    },
+    {
+      "task_id": "T-UPS",
+      "name": "Install UPS modules",
+      "required_on_site_date": "2027-03-25",
+      "duration_days": 12,
+      "requires_equipment": false,
+      "milestone": false
+    },
+    {
+      "task_id": "T-ENERGIZE",
+      "name": "Energize and test",
+      "required_on_site_date": "2027-04-10",
+      "duration_days": 5,
+      "requires_equipment": false,
+      "milestone": false
+    },
+    {
+      "task_id": "T-COMMISSION",
+      "name": "Commissioning",
+      "required_on_site_date": "2027-04-20",
+      "duration_days": 10,
+      "requires_equipment": false,
+      "milestone": false
+    },
+    {
+      "task_id": "T-HANDOVER",
+      "name": "Handover",
+      "required_on_site_date": "2027-05-01",
+      "duration_days": 1,
+      "requires_equipment": false,
+      "milestone": true
+    }
+  ],
+  "dependencies": [
+    {
+      "dependency_id": "D1",
+      "predecessor_id": "T-PROC",
+      "successor_id": "T-SWGR",
+      "lag_days": 0
+    },
+    {
+      "dependency_id": "D2",
+      "predecessor_id": "T-PROC",
+      "successor_id": "T-UPS",
+      "lag_days": 0
+    },
+    {
+      "dependency_id": "D3",
+      "predecessor_id": "T-SWGR",
+      "successor_id": "T-ENERGIZE",
+      "lag_days": 0
+    },
+    {
+      "dependency_id": "D4",
+      "predecessor_id": "T-UPS",
+      "successor_id": "T-ENERGIZE",
+      "lag_days": 0
+    },
+    {
+      "dependency_id": "D5",
+      "predecessor_id": "T-ENERGIZE",
+      "successor_id": "T-COMMISSION",
+      "lag_days": 0
+    },
+    {
+      "dependency_id": "D6",
+      "predecessor_id": "T-COMMISSION",
+      "successor_id": "T-HANDOVER",
+      "lag_days": 0
+    }
+  ]
+}
