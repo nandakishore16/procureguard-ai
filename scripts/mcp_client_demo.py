@@ -1,4 +1,4 @@
-"""External MCP stdio client example for ProcureGuard AI.
+r"""External MCP stdio client example for ProcureGuard AI.
 
 Usage (Windows PowerShell, from repo root, venv activated):
   .\.venv\Scripts\python.exe scripts/mcp_client_demo.py
