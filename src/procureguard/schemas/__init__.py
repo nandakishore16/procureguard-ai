@@ -19,6 +19,7 @@ from procureguard.schemas.agents import (
     RiskItem,
     ScheduleRiskPayload,
     SupplierCompliance,
+    WorkflowError,
     WorkflowPayload,
 )
 from procureguard.schemas.common import (
@@ -125,6 +126,7 @@ __all__ = [
     "TechnicalRequirement",
     "Telemetry",
     "ValidationOutcome",
+    "WorkflowError",
     "WorkflowPayload",
     "compute_score",
     "model_signal_to_extraction_confidence",

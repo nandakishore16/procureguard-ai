@@ -1,5 +1,9 @@
-"""FastMCP server and tool registration (future phase).
+"""FastMCP server and tool registration.
 
-Each specialist agent will be exposed as an independent MCP tool with validated
-JSON input/output schemas. No MCP tools are implemented in Phase 1.
+Each specialist agent is exposed as an independently discoverable MCP tool. The
+tools are analysis-only; no real procurement transaction is possible.
 """
+
+from procureguard.mcp_server.server import create_mcp_server, main
+
+__all__ = ["create_mcp_server", "main"]

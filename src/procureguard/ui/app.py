@@ -1,0 +1,684 @@
+"""Gradio enterprise reviewer interface for ProcureGuard AI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import gradio as gr
+import pandas as pd
+
+from procureguard.config import Settings, get_settings
+from procureguard.persistence.repository import SqliteProcurementRepository
+from procureguard.schemas.procurement import ProcurementPackInput
+from procureguard.services.dataset import list_synthetic_datasets, load_dataset_pack
+from procureguard.services.evidence import normalize_pack
+from procureguard.services.ingestion import ingest_file
+from procureguard.services.invocation import new_run_id
+from procureguard.services.workflow import run_workflow
+from procureguard.ui.evaluation import run_evaluation_suite
+
+SYNTHETIC_NOTICE = "SYNTHETIC/DEMO DATA: This bundled dataset is fictional and labeled synthetic. Not real supplier or project data."
+USER_NOTICE = "USER-SUPPLIED DATA: This content was provided by the user. Read-only decision support only; not a procurement transaction."
+UPLOAD_NOTICE = (
+    "UPLOADED DOCUMENTS INGESTED (NOT A COMPLETE PROCUREMENT PACK). "
+    "Documents were parsed for evidence, but RFQ/quotations/requirements/schedule may be missing; "
+    "the assessment will escalate missing evidence instead of guessing."
+)
+
+
+def _settings_repo(
+    settings: Settings | None = None,
+) -> tuple[Settings, SqliteProcurementRepository]:
+    s = settings or get_settings()
+    s.ensure_local_directories()
+    repo = SqliteProcurementRepository.from_url(
+        s.resolved_database_url, busy_timeout_ms=s.database_busy_timeout_ms
+    )
+    repo.initialize()
+    return s, repo
+
+
+def _dataset_choices(settings: Settings) -> list[str]:
+    return [d["dataset_id"] for d in list_synthetic_datasets(settings.datasets_dir)] or [
+        "dc-electrical-01"
+    ]
+
+
+def _load_dataset_preview(dataset_id: str, settings: Settings | None = None) -> tuple[str, str]:
+    s, _ = _settings_repo(settings)
+    pack = load_dataset_pack(dataset_id, root=s.datasets_dir)
+    preview = {
+        "pack_id": pack.pack_id,
+        "title": pack.title,
+        "synthetic": pack.synthetic,
+        "currency": pack.currency,
+        "documents": len(pack.documents),
+        "quotations": len(pack.quotations),
+        "requirements": len(pack.technical_requirements),
+        "schedule_tasks": len(pack.schedule.tasks) if pack.schedule else 0,
+        "evidence_records": len(pack.evidence),
+    }
+    return json.dumps(preview, indent=2), SYNTHETIC_NOTICE
+
+
+def _safe_json_loads(text: str) -> Any:
+    return json.loads(text)
+
+
+def _evidence_map_for_pack(pack) -> dict[str, dict[str, Any]]:
+    return {e.evidence_id: e.model_dump(mode="json") for e in pack.evidence}
+
+
+def _result_to_report(
+    result, evidence_map: dict[str, dict[str, Any]], source_notice: str
+) -> dict[str, Any]:
+    return {
+        "source_notice": source_notice,
+        "result": result.model_dump(mode="json"),
+        "evidence_index": evidence_map,
+        "generated_at": result.completed_at.isoformat(),
+    }
+
+
+def run_ui_assessment(
+    dataset_id: str,
+    custom_json: str,
+    uploaded_files: list[Any] | None,
+    use_model: bool,
+    include_product_discovery: bool,
+    product_category: str,
+    max_price: str,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    s, repo = _settings_repo(settings)
+    run_id = new_run_id()
+    params: dict[str, Any] = {"use_model": bool(use_model)}
+    if include_product_discovery and (product_category or "").strip():
+        params["include_product_discovery"] = True
+        params["category"] = product_category.strip()
+        if (max_price or "").strip():
+            params["max_price"] = max_price.strip()
+
+    evidence_map: dict[str, dict[str, Any]] = {}
+    source_notice = SYNTHETIC_NOTICE
+    try:
+        if (custom_json or "").strip():
+            raw = _safe_json_loads(custom_json)
+            pack = normalize_pack(ProcurementPackInput.model_validate(raw))
+            source_notice = SYNTHETIC_NOTICE if pack.synthetic else USER_NOTICE
+            evidence_map = _evidence_map_for_pack(pack)
+        elif uploaded_files:
+            docs = []
+            for f in uploaded_files:
+                path = Path(f.name if hasattr(f, "name") else str(f))
+                # copy to safe artifacts upload location before ingestion
+                data = path.read_bytes()
+                stored = Path(s.artifacts_dir) / "uploads" / f"ui-{run_id[:8]}-{path.name}"
+                stored.parent.mkdir(parents=True, exist_ok=True)
+                stored.write_bytes(data)
+                doc = ingest_file(stored, synthetic=False, max_bytes=s.max_upload_mb * 1024 * 1024)
+                docs.append(doc)
+            pack = normalize_pack(
+                ProcurementPackInput(
+                    pack_id=f"upload-{run_id[:8]}",
+                    title="Uploaded document pack (incomplete - structured procurement data required for full assessment)",
+                    synthetic=False,
+                    documents=docs,
+                )
+            )
+            source_notice = UPLOAD_NOTICE
+            evidence_map = _evidence_map_for_pack(pack)
+        else:
+            pack = load_dataset_pack(dataset_id or "dc-electrical-01", root=s.datasets_dir)
+            source_notice = SYNTHETIC_NOTICE
+            evidence_map = _evidence_map_for_pack(pack)
+
+        result = run_workflow(pack, run_id=run_id, parameters=params, settings=s, repository=repo)
+        report = _result_to_report(result, evidence_map, source_notice)
+        return {
+            "ok": True,
+            "run_id": run_id,
+            "result": result,
+            "report": report,
+            "source_notice": source_notice,
+            "repo": repo,
+            "settings": s,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "run_id": run_id,
+            "error": f"{type(exc).__name__}: {exc}",
+            "source_notice": source_notice,
+            "repo": repo,
+            "settings": s,
+        }
+
+
+def _df(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    return pd.DataFrame(rows) if rows else pd.DataFrame()
+
+
+def _render(out: dict[str, Any]) -> tuple[Any, ...]:
+    empty = _df([])
+    if not out.get("ok"):
+        msg = out.get("error", "Unknown error")
+        return (
+            msg,
+            out.get("source_notice", ""),
+            out.get("run_id", ""),
+            "error",
+            "",
+            "",
+            "{}",
+            "{}",
+            msg,
+            empty,
+            empty,
+            empty,
+            "No chart data.",
+            empty,
+            empty,
+            empty,
+            "No chart data.",
+            "[]",
+            "[]",
+            "{}",
+            msg,
+            empty,
+            empty,
+            empty,
+            "{}",
+            msg,
+            empty,
+            msg,
+        )
+    result = out["result"]
+    report = out["report"]
+    repo = out["repo"]
+    gov = result.payload.get("governance", {}) or {}
+    bid = result.payload.get("bid_leveling", {}) or {}
+    comp = result.payload.get("compliance", {}) or {}
+    sched = result.payload.get("schedule_risk", {}) or {}
+    disc = result.payload.get("product_discovery")
+
+    summary = (
+        f"Run ID: {result.run_id}\n"
+        f"Pack: {result.pack_id} (synthetic={result.synthetic})\n"
+        f"Status: {result.status.value}\n"
+        f"Recommendation: {gov.get('recommendation', 'n/a')}\n"
+        f"Recommended supplier: {gov.get('recommended_supplier_id') or 'none'}\n"
+        f"Human review required: {gov.get('human_review_required', True)}\n"
+        f"Confidence: {result.confidence.score if result.confidence else 'n/a'}\n"
+        f"Findings: {len(result.findings)} | Escalations: {len(result.escalations)} | Contradictions: {len(result.contradictions)}\n"
+        f"Summary: {result.summary}"
+    )
+    metrics = {
+        "latency_ms": result.telemetry.latency_ms,
+        "model": result.telemetry.model,
+        "prompt_version": result.telemetry.prompt_version,
+        "model_calls": result.telemetry.model_calls,
+        "input_tokens": result.telemetry.input_tokens,
+        "output_tokens": result.telemetry.output_tokens,
+        "estimated_cost_usd": str(result.telemetry.estimated_cost_usd)
+        if result.telemetry.estimated_cost_usd is not None
+        else None,
+        "validation_outcome": result.telemetry.validation_outcome.value,
+        "notes": result.telemetry.notes,
+        "deterministic_execution": result.telemetry.model_calls == 0,
+    }
+
+    # Bid
+    bid_rows = []
+    for e in bid.get("evaluations", []):
+        bid_rows.append(
+            {
+                "ranking": e.get("ranking"),
+                "supplier": e.get("supplier_name"),
+                "supplier_id": e.get("supplier_id"),
+                "quoted_total": e.get("quoted_total"),
+                "evaluated_total": e.get("evaluated_total"),
+                "currency": e.get("currency"),
+                "tax": e.get("tax_amount"),
+                "freight": e.get("freight_amount"),
+                "additional_scope": e.get("additional_scope_cost"),
+                "eligible": e.get("eligible"),
+                "ineligibility_reasons": "; ".join(e.get("ineligibility_reasons", [])),
+            }
+        )
+    line_rows = []
+    for e in bid.get("evaluations", []):
+        for li in e.get("line_items", []):
+            line_rows.append(
+                {
+                    "supplier": e.get("supplier_name"),
+                    "rfq_line": li.get("rfq_line_id"),
+                    "quoted_qty": li.get("quoted_quantity"),
+                    "normalized_qty": li.get("normalized_quantity"),
+                    "unit_price": li.get("unit_price"),
+                    "line_total": li.get("line_total"),
+                    "included": li.get("included"),
+                    "reason": li.get("reason"),
+                }
+            )
+    bid_df = _df(bid_rows)
+    line_df = _df(line_rows)
+    chart_df = (
+        _df(
+            [
+                {
+                    "supplier": r["supplier"],
+                    "quoted_total": float(r["quoted_total"]),
+                    "evaluated_total": float(r["evaluated_total"]),
+                }
+                for r in bid_rows
+            ]
+        )
+        if bid_rows
+        else empty
+    )
+
+    # Compliance
+    comp_rows = []
+    for report_item in comp.get("reports", []):
+        for a in report_item.get("assessments", []):
+            comp_rows.append(
+                {
+                    "supplier_id": report_item.get("supplier_id"),
+                    "requirement": a.get("requirement_id"),
+                    "mandatory": a.get("mandatory"),
+                    "status": a.get("status"),
+                    "expected": a.get("expected_value"),
+                    "offered": a.get("offered_value"),
+                    "rationale": a.get("rationale"),
+                }
+            )
+    comp_df = _df(comp_rows)
+    # Risk/schedule
+    risk_rows = []
+    for d in sched.get("deliveries", []):
+        risk_rows.append(
+            {
+                "supplier": d.get("supplier_name"),
+                "promised_date": d.get("promised_date"),
+                "required_date": d.get("required_date"),
+                "variance_days": d.get("variance_days"),
+                "late": d.get("late"),
+                "downstream_impact_days": d.get("downstream_impact_days"),
+                "affected_tasks": ", ".join(d.get("affected_tasks", [])),
+            }
+        )
+    risk_df = _df(risk_rows)
+    disc_rows = []
+    if disc:
+        for m in disc.get("matches", []):
+            disc_rows.append(
+                {
+                    "product_id": m.get("product_id"),
+                    "name": m.get("name"),
+                    "category": m.get("category"),
+                    "unit_price": m.get("unit_price"),
+                    "currency": m.get("currency"),
+                    "lead_time_days": m.get("lead_time_days"),
+                    "score": m.get("score"),
+                    "synthetic": m.get("synthetic"),
+                }
+            )
+    disc_df = _df(disc_rows)
+    _df(
+        [
+            {
+                "supplier": r["supplier"],
+                "variance_days": r["variance_days"] if r["variance_days"] is not None else 0,
+                "late": r["late"],
+            }
+            for r in risk_rows
+        ]
+    ) if risk_rows else empty
+
+    # Evidence/review
+    finding_rows = [
+        {
+            "finding_id": f.finding_id,
+            "category": f.category,
+            "status": f.status.value,
+            "subject": f.subject_id,
+            "confidence": f.confidence.score,
+            "statement": f.statement,
+            "evidence_ids": ", ".join(f.evidence_ids),
+        }
+        for f in result.findings
+    ]
+    esc_rows = [
+        {
+            "escalation_id": e.escalation_id,
+            "code": e.code.value,
+            "severity": e.severity.value,
+            "blocking": e.blocking,
+            "subject": e.subject_id,
+            "owner": e.suggested_owner,
+            "message": e.message,
+            "missing_evidence": "; ".join(e.missing_evidence),
+            "evidence_ids": ", ".join(e.evidence_ids),
+        }
+        for e in result.escalations
+    ]
+    findings_df = _df(finding_rows)
+    esc_df = _df(esc_rows)
+    evidence_json = json.dumps(report.get("evidence_index", {}), indent=2, default=str)
+    review_msg = "Select a decision and submit. Decisions are advisory and stored locally; no procurement transaction is executed."
+
+    # Observability
+    events = repo.get_events(result.run_id)
+    timeline_rows = [
+        {
+            "event": e["event_id"],
+            "agent": e["agent_name"],
+            "status": e["status"],
+            "latency_ms": e["latency_ms"],
+            "model": e.get("model") or "none (deterministic)",
+            "model_calls": e.get("model_calls"),
+            "input_tokens": e.get("input_tokens"),
+            "output_tokens": e.get("output_tokens"),
+            "estimated_cost_usd": e.get("estimated_cost_usd"),
+            "findings": e.get("findings_count"),
+            "escalations": e.get("escalations_count"),
+            "summary": e.get("summary"),
+        }
+        for e in events
+    ]
+    timeline_df = _df(timeline_rows)
+    runs = repo.list_runs(limit=25)
+    history_df = _df(
+        [
+            {
+                "run_id": r["run_id"],
+                "status": r["status"],
+                "recommendation": r.get("recommendation"),
+                "supplier": r.get("recommended_supplier_id"),
+                "synthetic": r.get("synthetic"),
+                "latency_ms": r.get("latency_ms"),
+                "model_calls": r.get("model_calls"),
+                "created_at": r.get("created_at"),
+            }
+            for r in runs
+        ]
+    )
+    obs_json = json.dumps(
+        {"run_id": result.run_id, "telemetry": metrics, "events": events}, indent=2, default=str
+    )
+
+    report_json = json.dumps(report, indent=2, default=str)
+    # also save report artifact
+    try:
+        s = out["settings"]
+        artifact = Path(s.artifacts_dir) / f"assessment-{result.run_id}.json"
+        artifact.parent.mkdir(parents=True, exist_ok=True)
+        artifact.write_text(report_json, encoding="utf-8")
+        report_path_msg = f"Report exported to {artifact}"
+    except Exception:
+        report_path_msg = "Report shown below (file export unavailable)."
+
+    return (
+        summary,
+        out.get("source_notice", ""),
+        result.run_id,
+        result.status.value,
+        gov.get("recommendation", ""),
+        gov.get("recommended_supplier_id", "") or "",
+        json.dumps(metrics, indent=2),
+        report_json,
+        report_path_msg,
+        bid_df,
+        line_df,
+        chart_df,
+        "Quoted vs evaluated totals (from actual bid leveling output).",
+        comp_df,
+        risk_df,
+        disc_df,
+        "Delivery variance days by supplier (positive = late).",
+        json.dumps([f.model_dump(mode="json") for f in result.findings], indent=2, default=str),
+        json.dumps([e.model_dump(mode="json") for e in result.escalations], indent=2, default=str),
+        evidence_json,
+        review_msg,
+        findings_df,
+        esc_df,
+        timeline_df,
+        obs_json,
+        history_df,
+        report_path_msg,
+    )
+
+
+def _submit_review(
+    run_id: str, decision: str, reviewer: str, rationale: str, settings: Settings | None = None
+) -> str:
+    if not (run_id or "").strip():
+        return "No run selected."
+    if not (reviewer or "").strip() or not (rationale or "").strip():
+        return "Reviewer identity and rationale are required."
+    _s, repo = _settings_repo(settings)
+    try:
+        record = repo.record_human_review(
+            run_id.strip(),
+            decision=decision,
+            reviewer=reviewer.strip(),
+            rationale=rationale.strip(),
+        )
+        return json.dumps(record, indent=2, default=str)
+    except Exception as exc:
+        return f"Review not recorded: {type(exc).__name__}: {exc}"
+
+
+def _load_run_details(run_id: str, settings: Settings | None = None) -> tuple[str, pd.DataFrame]:
+    _s, repo = _settings_repo(settings)
+    run = repo.get_run((run_id or "").strip())
+    if not run:
+        return "Run not found.", _df([])
+    events = repo.get_events(run_id.strip())
+    return json.dumps(run, indent=2, default=str), _df(events)
+
+
+def _run_evaluation(settings: Settings | None = None) -> tuple[str, pd.DataFrame]:
+    report = run_evaluation_suite()
+    rows = report["scenarios"]
+    return json.dumps(report["summary"], indent=2), _df(rows)
+
+
+def build_demo(settings: Settings | None = None) -> gr.Blocks:
+    s, _repo = _settings_repo(settings)
+    choices = _dataset_choices(s)
+    default_ds = choices[0] if choices else "dc-electrical-01"
+
+    with gr.Blocks(title="ProcureGuard AI - Procurement Reviewer") as demo:
+        gr.Markdown(
+            "# ProcureGuard AI\nRead-only evidence-backed procurement decision support. No purchase orders, payments, or vendor contact."
+        )
+        current_run_id = gr.State("")
+
+        with gr.Tabs():
+            with gr.Tab("Assessment"):
+                gr.Markdown(
+                    "### Run procurement assessment\nSynthetic demo data is labeled. Uploaded documents are ingested as evidence but are not treated as a complete procurement pack unless you provide a full validated JSON pack."
+                )
+                with gr.Row():
+                    dataset = gr.Dropdown(
+                        choices=choices, value=default_ds, label="Synthetic dataset"
+                    )
+                    use_model = gr.Checkbox(
+                        label="Use Gemini-assisted Document Intelligence (config-gated)",
+                        value=False,
+                    )
+                    include_pd = gr.Checkbox(label="Include product discovery", value=False)
+                with gr.Row():
+                    pd_category = gr.Textbox(
+                        label="Product discovery category (optional)", placeholder="ups"
+                    )
+                    pd_max = gr.Textbox(label="Max price (optional)", placeholder="45000")
+                load_btn = gr.Button("Load dataset preview")
+                dataset_preview = gr.Code(label="Dataset preview (synthetic)", language="json")
+                notice = gr.Textbox(
+                    label="Data/source notice", value=SYNTHETIC_NOTICE, interactive=False
+                )
+                custom_json = gr.Code(
+                    label="Custom procurement pack JSON (optional, validated). Leave empty to use selected synthetic dataset.",
+                    language="json",
+                )
+                upload = gr.File(
+                    label="Upload procurement documents (PDF/CSV/XLSX/JSON/text). Ingested only; not auto-treated as complete pack.",
+                    file_count="multiple",
+                )
+                run_btn = gr.Button("Run LangGraph assessment", variant="primary")
+                summary = gr.Textbox(label="Assessment summary", lines=8)
+                with gr.Row():
+                    status = gr.Textbox(label="Status")
+                    recommendation = gr.Textbox(label="Recommendation")
+                    recommended_supplier = gr.Textbox(label="Recommended supplier")
+                metrics = gr.Code(label="Execution metrics / telemetry (actual)", language="json")
+                report_json = gr.Code(label="Structured assessment report (JSON)", language="json")
+                report_msg = gr.Textbox(label="Report export status", interactive=False)
+
+            with gr.Tab("Bid Analysis"):
+                gr.Markdown("### Supplier comparison (from actual bid leveling output)")
+                bid_df = gr.Dataframe(label="Supplier evaluations", interactive=False)
+                line_df = gr.Dataframe(label="Line-item normalization details", interactive=False)
+                bid_chart = gr.BarPlot(
+                    x="supplier",
+                    y="evaluated_total",
+                    title="Evaluated total by supplier",
+                    label="Evaluated totals chart",
+                )
+                bid_chart_note = gr.Textbox(label="Chart note", interactive=False)
+
+            with gr.Tab("Compliance & Risk"):
+                gr.Markdown("### Compliance matrix and schedule risk")
+                comp_df = gr.Dataframe(label="Requirement compliance matrix", interactive=False)
+                risk_df = gr.Dataframe(label="Delivery / schedule risk", interactive=False)
+                disc_df = gr.Dataframe(
+                    label="Product discovery matches (only when requested)", interactive=False
+                )
+                risk_chart = gr.BarPlot(
+                    x="supplier",
+                    y="variance_days",
+                    title="Delivery variance days (positive = late)",
+                    label="Schedule variance chart",
+                )
+                risk_note = gr.Textbox(label="Chart note", interactive=False)
+
+            with gr.Tab("Evidence & Human Review"):
+                gr.Markdown(
+                    "### Evidence, escalations, and advisory human review (no transactions)"
+                )
+                findings_df = gr.Dataframe(label="Findings (evidence-linked)", interactive=False)
+                esc_df = gr.Dataframe(
+                    label="Escalations (blocking/non-blocking)", interactive=False
+                )
+                findings_json = gr.Code(label="Findings JSON", language="json")
+                esc_json = gr.Code(label="Escalations JSON", language="json")
+                evidence_json = gr.Code(
+                    label="Evidence index (from assessed pack)", language="json"
+                )
+                gr.Markdown("#### Record advisory human review decision")
+                with gr.Row():
+                    decision = gr.Dropdown(
+                        choices=[
+                            "accept_recommendation",
+                            "reject_recommendation",
+                            "request_more_information",
+                        ],
+                        value="request_more_information",
+                        label="Decision",
+                    )
+                    reviewer = gr.Textbox(label="Reviewer identity")
+                rationale = gr.Textbox(label="Rationale / notes", lines=3)
+                review_btn = gr.Button("Record advisory review")
+                review_msg = gr.Textbox(label="Review status", lines=4)
+
+            with gr.Tab("Agent Observability"):
+                gr.Markdown("### Persisted run history and execution telemetry")
+                history_df = gr.Dataframe(label="Recent runs (persisted)", interactive=False)
+                run_lookup = gr.Textbox(label="Run ID to inspect")
+                load_run_btn = gr.Button("Load run details")
+                run_details = gr.Code(label="Run details / result JSON", language="json")
+                timeline_df = gr.Dataframe(
+                    label="Agent execution timeline/events", interactive=False
+                )
+                obs_json = gr.Code(label="Selected run telemetry", language="json")
+
+            with gr.Tab("Evaluation"):
+                gr.Markdown(
+                    "### Real deterministic evaluation scenarios\nRuns actual workflow/services. No real-world accuracy benchmark is fabricated."
+                )
+                eval_btn = gr.Button("Run evaluation suite")
+                eval_summary = gr.Code(label="Evaluation summary", language="json")
+                eval_df = gr.Dataframe(label="Scenario results", interactive=False)
+
+        # Wiring
+        load_btn.click(
+            fn=lambda ds: _load_dataset_preview(ds, s),
+            inputs=[dataset],
+            outputs=[dataset_preview, notice],
+        )
+
+        run_btn.click(
+            fn=lambda ds, cj, up, um, ipd, cat, mp: _render(
+                run_ui_assessment(ds, cj, up, um, ipd, cat, mp, s)
+            ),
+            inputs=[dataset, custom_json, upload, use_model, include_pd, pd_category, pd_max],
+            outputs=[
+                summary,
+                notice,
+                current_run_id,
+                status,
+                recommendation,
+                recommended_supplier,
+                metrics,
+                report_json,
+                report_msg,
+                bid_df,
+                line_df,
+                bid_chart,
+                bid_chart_note,
+                comp_df,
+                risk_df,
+                disc_df,
+                risk_chart,
+                risk_note,
+                findings_json,
+                esc_json,
+                evidence_json,
+                review_msg,
+                findings_df,
+                esc_df,
+                timeline_df,
+                obs_json,
+                history_df,
+                report_msg,
+            ],
+        )
+
+        review_btn.click(
+            fn=lambda rid, dec, rev, rat: _submit_review(rid, dec, rev, rat, s),
+            inputs=[current_run_id, decision, reviewer, rationale],
+            outputs=[review_msg],
+        )
+        load_run_btn.click(
+            fn=lambda rid: _load_run_details(rid, s),
+            inputs=[run_lookup],
+            outputs=[run_details, timeline_df],
+        )
+        eval_btn.click(fn=lambda: _run_evaluation(s), outputs=[eval_summary, eval_df])
+
+    return demo
+
+
+def main() -> None:
+    s = get_settings()
+    demo = build_demo(s)
+    demo.launch(server_name=s.host, server_port=7860, share=False, show_error=True)
+
+
+if __name__ == "__main__":
+    main()

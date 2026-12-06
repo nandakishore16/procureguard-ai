@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from procureguard.config import get_settings
+from procureguard.api.deps import get_app_settings
+from procureguard.config import Settings
 from procureguard.schemas.health import HealthResponse
 
 router = APIRouter(tags=["System"])
@@ -21,9 +22,10 @@ router = APIRouter(tags=["System"])
         "Langfuse, or any external dependency."
     ),
 )
-async def health_check() -> HealthResponse:
+async def health_check(
+    settings: Settings = Depends(get_app_settings),
+) -> HealthResponse:
     """Return liveness information for the API process."""
-    settings = get_settings()
     return HealthResponse(
         status="ok",
         service=settings.app_name,

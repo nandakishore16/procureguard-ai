@@ -28,6 +28,11 @@ class ErrorCode(StrEnum):
     MODEL_OUTPUT_INVALID = "model_output_invalid"
     AGENT_INPUT_INVALID = "agent_input_invalid"
     SPECIALIST_OUTPUT_MISSING = "specialist_output_missing"
+    DATABASE_ERROR = "database_error"
+    DATABASE_UNSUPPORTED = "database_unsupported"
+    RUN_NOT_FOUND = "run_not_found"
+    UPLOAD_UNSUPPORTED = "upload_unsupported"
+    UPLOAD_TOO_LARGE = "upload_too_large"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -78,3 +83,15 @@ class ModelNotConfiguredError(ProcureGuardError):
     """Raised when a caller explicitly requests a model path without credentials."""
 
     code = ErrorCode.MODEL_NOT_CONFIGURED
+
+
+class RepositoryError(ProcureGuardError):
+    """Raised when persistence cannot be completed safely."""
+
+    code = ErrorCode.DATABASE_ERROR
+
+
+class UnsupportedDatabaseError(RepositoryError):
+    """Raised when DATABASE_URL points at a backend that is not provisioned."""
+
+    code = ErrorCode.DATABASE_UNSUPPORTED

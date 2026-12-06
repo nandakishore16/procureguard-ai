@@ -242,6 +242,14 @@ class ProductDiscoveryPayload(StrictModel):
     no_match_reason: str | None = None
 
 
+class WorkflowError(StrictModel):
+    """A safe workflow-level error recorded during graph routing."""
+
+    error_code: str = Field(min_length=1)
+    message: str = Field(min_length=1)
+    agent_name: str | None = None
+
+
 class WorkflowPayload(StrictModel):
     """Aggregate output of the deterministic specialist workflow."""
 
@@ -250,3 +258,6 @@ class WorkflowPayload(StrictModel):
     compliance: CompliancePayload
     schedule_risk: ScheduleRiskPayload
     governance: GovernancePayload
+    product_discovery: ProductDiscoveryPayload | None = None
+    errors: list[WorkflowError] = Field(default_factory=list)
+    input_issues: list[str] = Field(default_factory=list)

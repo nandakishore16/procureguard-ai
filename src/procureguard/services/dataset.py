@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from procureguard.config import get_settings
-from procureguard.core.errors import DatasetError
+from procureguard.core.errors import DatasetError, ErrorCode
 from procureguard.schemas.common import StrictModel
 from procureguard.schemas.procurement import (
     ProcurementDocument,
@@ -159,6 +159,66 @@ def load_synthetic_pack(pack_dir: str | Path | None = None) -> ProcurementPack:
         Path(pack_dir) if pack_dir is not None else get_settings().datasets_dir / "dc-electrical-01"
     )
     return load_pack_from_dir(resolved)
+
+
+def list_synthetic_datasets(root: str | Path | None = None) -> list[dict[str, Any]]:
+    """List bundled dataset manifests without loading full pack contents."""
+    resolved_root = Path(root) if root is not None else get_settings().datasets_dir
+    if not resolved_root.is_dir():
+        return []
+    datasets: list[dict[str, Any]] = []
+    for manifest_path in sorted(resolved_root.glob("*/manifest.json")):
+        payload = _read_json(manifest_path)
+        try:
+            manifest = PackManifest.model_validate(payload)
+        except ValidationError:
+            continue
+        datasets.append(
+            {
+                "dataset_id": manifest.dataset_id,
+                "pack_id": manifest.pack_id,
+                "slug": manifest_path.parent.name,
+                "title": manifest.title,
+                "description": manifest.description,
+                "synthetic": manifest.synthetic,
+                "classification": manifest.classification,
+                "currency": manifest.currency,
+                "projects": manifest.projects,
+                "path": str(manifest_path.parent),
+            }
+        )
+    return datasets
+
+
+def resolve_dataset_dir(dataset_id: str, root: str | Path | None = None) -> Path:
+    """Resolve a dataset slug safely beneath the configured datasets directory."""
+    candidate = (dataset_id or "").strip()
+    if (
+        not candidate
+        or candidate in {".", ".."}
+        or "/" in candidate
+        or "\\" in candidate
+        or ":" in candidate
+    ):
+        raise DatasetError(
+            "dataset_id must be a simple directory name",
+            details={"dataset_id": dataset_id},
+            code=ErrorCode.DATASET_NOT_FOUND,
+        )
+    resolved_root = (Path(root) if root is not None else get_settings().datasets_dir).resolve()
+    resolved = (resolved_root / candidate).resolve()
+    if resolved.parent != resolved_root or not (resolved / "manifest.json").is_file():
+        raise DatasetError(
+            "requested dataset was not found",
+            details={"dataset_id": candidate},
+            code=ErrorCode.DATASET_NOT_FOUND,
+        )
+    return resolved
+
+
+def load_dataset_pack(dataset_id: str, root: str | Path | None = None) -> ProcurementPack:
+    """Load a bundled pack by safe dataset slug."""
+    return load_pack_from_dir(resolve_dataset_dir(dataset_id, root))
 
 
 def load_pack_from_json(path: str | Path) -> ProcurementPack:

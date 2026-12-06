@@ -139,11 +139,12 @@ procureguard-ai/
     └── contract/
 ```
 
-As of December 5, 2026, the five specialist agents plus Product Discovery are
+As of December 6, 2026, the six specialist agents (including Product Discovery) are
 implemented as deterministic Python services with independently callable entry points
-under `src/procureguard/agents/`. MCP tool registration, FastAPI analysis routes,
-LangGraph orchestration, SQLite persistence, Gradio, Langfuse, and Docker packaging
-are still placeholders or unimplemented and must not be described as complete.
+under `src/procureguard/agents/`. LangGraph orchestration (`src/procureguard/services/orchestration.py`),
+SQLite persistence (`src/procureguard/persistence/`), FastAPI analysis/dataset/run/review/upload routes,
+a FastMCP server exposing 7 read-only tools, and a Gradio reviewer UI (`src/procureguard/ui/`) are implemented and verified by local tests/smoke runs.
+External MCP stdio client demo (`scripts/mcp_client_demo.py`) was verified. Langfuse integration code exists but external export is not verified; live Gemini call is not verified without a real credential; Docker build/runtime not executed this session. These unverified items must not be described as complete.
 
 ## 6. Shared contract rules
 

@@ -1,0 +1,93 @@
+{
+  "generated_at": "2026-12-06T14:10:00+05:30",
+  "method": "Actual deterministic workflow/service execution (no network/model). Not a real-world procurement accuracy benchmark.",
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "all_passed": true,
+    "note": "Deterministic scenario checks on actual workflow/services. Not a real-world procurement accuracy benchmark."
+  },
+  "scenarios": [
+    {
+      "name": "Synthetic full assessment (normal)",
+      "passed": true,
+      "details": "Expects SUP-COBALT recommended for human review with escalations.",
+      "status": "escalated",
+      "recommendation": "recommend_for_review",
+      "recommended_supplier_id": "SUP-COBALT",
+      "escalation_count": 11,
+      "blocking_escalation_count": 9
+    },
+    {
+      "name": "Unseen suppliers (valid new pack)",
+      "passed": true,
+      "details": "New supplier IDs/prices processed through same schema/rules (no hardcoded vendor path).",
+      "status": "escalated",
+      "recommendation": "escalate",
+      "recommended_supplier_id": null,
+      "escalation_count": 6,
+      "blocking_escalation_count": 6
+    },
+    {
+      "name": "Missing price escalation",
+      "passed": true,
+      "details": "Missing unit price must produce explicit escalation, not fabricated total.",
+      "status": "escalated",
+      "recommendation": "escalate",
+      "recommended_supplier_id": null,
+      "escalation_count": 8,
+      "blocking_escalation_count": 8
+    },
+    {
+      "name": "Mandatory compliance violation",
+      "passed": true,
+      "details": "Mandatory non-compliance must be escalated/blocking.",
+      "status": "escalated",
+      "recommendation": "escalate",
+      "recommended_supplier_id": null,
+      "escalation_count": 7,
+      "blocking_escalation_count": 7
+    },
+    {
+      "name": "Delivery delay exposure",
+      "passed": true,
+      "details": "Late delivery must be flagged with schedule exposure.",
+      "status": "escalated",
+      "recommendation": "escalate",
+      "recommended_supplier_id": null,
+      "escalation_count": 7,
+      "blocking_escalation_count": 6
+    },
+    {
+      "name": "Contradictory evidence",
+      "passed": true,
+      "details": "Conflicting values must produce contradiction/escalation.",
+      "status": "escalated",
+      "recommendation": "escalate",
+      "recommended_supplier_id": null,
+      "escalation_count": 7,
+      "blocking_escalation_count": 7
+    },
+    {
+      "name": "Malformed request rejected",
+      "passed": true,
+      "details": "Rejected with ValidationError",
+      "status": "rejected",
+      "recommendation": null,
+      "recommended_supplier_id": null,
+      "escalation_count": 0,
+      "blocking_escalation_count": 0
+    },
+    {
+      "name": "Evidence integrity and governance safety",
+      "passed": true,
+      "details": "All cited evidence IDs resolve; governance requires human review (no autonomous award).",
+      "status": "escalated",
+      "recommendation": "recommend_for_review",
+      "recommended_supplier_id": "SUP-COBALT",
+      "escalation_count": 11,
+      "blocking_escalation_count": 9
+    }
+  ]
+}

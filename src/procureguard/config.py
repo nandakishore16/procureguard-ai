@@ -67,7 +67,10 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_host: str = "https://cloud.langfuse.com"
 
-    # Local storage and limits.
+    # Local storage and limits. ``DATABASE_URL`` is the primary switch; when it is
+    # blank the SQLite path below is used. Only SQLite is provisioned for the MVP.
+    database_url: str = ""
+    database_busy_timeout_ms: int = Field(default=5000, ge=100, le=60000)
     sqlite_path: Path = Path("data/procureguard.db")
     datasets_dir: Path = Path("datasets/synthetic")
     artifacts_dir: Path = Path("artifacts")
@@ -98,6 +101,14 @@ class Settings(BaseSettings):
         if normalised not in allowed:
             raise ValueError(f"log_level must be one of {sorted(allowed)}")
         return normalised
+
+    @property
+    def resolved_database_url(self) -> str:
+        """Return the configured database URL or a SQLite default."""
+        configured = self.database_url.strip()
+        if configured:
+            return configured
+        return f"sqlite:///{self.sqlite_path.as_posix()}"
 
     @property
     def gemini_configured(self) -> bool:
