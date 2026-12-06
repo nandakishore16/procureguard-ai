@@ -161,6 +161,24 @@ def _df(rows: list[dict[str, Any]]) -> pd.DataFrame:
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 
 
+def _safe_float(value: Any) -> float | None:
+    """Convert numeric-like values to float for charts; preserve missing as None.
+
+    Unknown/missing values return None. Valid zero is preserved.
+    """
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _display(value: Any, unavailable: str = "Unavailable") -> Any:
+    """Display missing values as Unavailable/N/A while keeping valid zeros."""
+    return unavailable if value is None or value == "" else value
+
+
 def _render(out: dict[str, Any]) -> tuple[Any, ...]:
     empty = _df([])
     if not out.get("ok"):
@@ -238,12 +256,12 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                 "ranking": e.get("ranking"),
                 "supplier": e.get("supplier_name"),
                 "supplier_id": e.get("supplier_id"),
-                "quoted_total": e.get("quoted_total"),
-                "evaluated_total": e.get("evaluated_total"),
+                "quoted_total": _display(e.get("quoted_total")),
+                "evaluated_total": _display(e.get("evaluated_total")),
                 "currency": e.get("currency"),
-                "tax": e.get("tax_amount"),
-                "freight": e.get("freight_amount"),
-                "additional_scope": e.get("additional_scope_cost"),
+                "tax": _display(e.get("tax_amount")),
+                "freight": _display(e.get("freight_amount")),
+                "additional_scope": _display(e.get("additional_scope_cost")),
                 "eligible": e.get("eligible"),
                 "ineligibility_reasons": "; ".join(e.get("ineligibility_reasons", [])),
             }
@@ -255,30 +273,31 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                 {
                     "supplier": e.get("supplier_name"),
                     "rfq_line": li.get("rfq_line_id"),
-                    "quoted_qty": li.get("quoted_quantity"),
-                    "normalized_qty": li.get("normalized_quantity"),
-                    "unit_price": li.get("unit_price"),
-                    "line_total": li.get("line_total"),
+                    "quoted_qty": _display(li.get("quoted_quantity")),
+                    "normalized_qty": _display(li.get("normalized_quantity")),
+                    "unit_price": _display(li.get("unit_price")),
+                    "line_total": _display(li.get("line_total")),
                     "included": li.get("included"),
                     "reason": li.get("reason"),
                 }
             )
     bid_df = _df(bid_rows)
     line_df = _df(line_rows)
-    chart_df = (
-        _df(
-            [
-                {
-                    "supplier": r["supplier"],
-                    "quoted_total": float(r["quoted_total"]),
-                    "evaluated_total": float(r["evaluated_total"]),
-                }
-                for r in bid_rows
-            ]
+    chart_rows: list[dict[str, Any]] = []
+    for r in bid_rows:
+        quoted = _safe_float(r.get("quoted_total"))
+        evaluated = _safe_float(r.get("evaluated_total"))
+        # Exclude unavailable numeric values from chart; keep valid zero values.
+        if evaluated is None:
+            continue
+        chart_rows.append(
+            {
+                "supplier": r.get("supplier"),
+                "quoted_total": quoted,
+                "evaluated_total": evaluated,
+            }
         )
-        if bid_rows
-        else empty
-    )
+    chart_df = _df(chart_rows) if chart_rows else empty
 
     # Compliance
     comp_rows = []
@@ -302,11 +321,11 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
         risk_rows.append(
             {
                 "supplier": d.get("supplier_name"),
-                "promised_date": d.get("promised_date"),
-                "required_date": d.get("required_date"),
-                "variance_days": d.get("variance_days"),
+                "promised_date": _display(d.get("promised_date")),
+                "required_date": _display(d.get("required_date")),
+                "variance_days": _display(d.get("variance_days")),
                 "late": d.get("late"),
-                "downstream_impact_days": d.get("downstream_impact_days"),
+                "downstream_impact_days": _display(d.get("downstream_impact_days")),
                 "affected_tasks": ", ".join(d.get("affected_tasks", [])),
             }
         )
@@ -327,16 +346,20 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                 }
             )
     disc_df = _df(disc_rows)
-    _df(
-        [
+    risk_chart_rows: list[dict[str, Any]] = []
+    for r in risk_rows:
+        variance = _safe_float(r.get("variance_days"))
+        # Exclude unavailable values from chart; keep valid zero.
+        if variance is None:
+            continue
+        risk_chart_rows.append(
             {
-                "supplier": r["supplier"],
-                "variance_days": r["variance_days"] if r["variance_days"] is not None else 0,
-                "late": r["late"],
+                "supplier": r.get("supplier"),
+                "variance_days": variance,
+                "late": r.get("late"),
             }
-            for r in risk_rows
-        ]
-    ) if risk_rows else empty
+        )
+    risk_chart_df = _df(risk_chart_rows) if risk_chart_rows else empty
 
     # Evidence/review
     finding_rows = [
@@ -377,12 +400,12 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
             "event": e["event_id"],
             "agent": e["agent_name"],
             "status": e["status"],
-            "latency_ms": e["latency_ms"],
+            "latency_ms": _display(e.get("latency_ms")),
             "model": e.get("model") or "none (deterministic)",
-            "model_calls": e.get("model_calls"),
-            "input_tokens": e.get("input_tokens"),
-            "output_tokens": e.get("output_tokens"),
-            "estimated_cost_usd": e.get("estimated_cost_usd"),
+            "model_calls": _display(e.get("model_calls")),
+            "input_tokens": _display(e.get("input_tokens")),
+            "output_tokens": _display(e.get("output_tokens")),
+            "estimated_cost_usd": _display(e.get("estimated_cost_usd")),
             "findings": e.get("findings_count"),
             "escalations": e.get("escalations_count"),
             "summary": e.get("summary"),
@@ -399,8 +422,8 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                 "recommendation": r.get("recommendation"),
                 "supplier": r.get("recommended_supplier_id"),
                 "synthetic": r.get("synthetic"),
-                "latency_ms": r.get("latency_ms"),
-                "model_calls": r.get("model_calls"),
+                "latency_ms": _display(r.get("latency_ms")),
+                "model_calls": _display(r.get("model_calls")),
                 "created_at": r.get("created_at"),
             }
             for r in runs
@@ -434,11 +457,12 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
         bid_df,
         line_df,
         chart_df,
-        "Quoted vs evaluated totals (from actual bid leveling output).",
+        "Quoted vs evaluated totals (from actual bid leveling output). Unavailable values are excluded from chart but remain visible in tables.",
         comp_df,
         risk_df,
         disc_df,
-        "Delivery variance days by supplier (positive = late).",
+        risk_chart_df,
+        "Delivery variance days by supplier (positive = late). Unavailable values are excluded from chart but remain visible in tables.",
         json.dumps([f.model_dump(mode="json") for f in result.findings], indent=2, default=str),
         json.dumps([e.model_dump(mode="json") for e in result.escalations], indent=2, default=str),
         evidence_json,
