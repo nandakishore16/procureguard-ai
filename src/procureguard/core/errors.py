@@ -26,6 +26,7 @@ class ErrorCode(StrEnum):
     INGESTION_FAILED = "ingestion_failed"
     MODEL_NOT_CONFIGURED = "model_not_configured"
     MODEL_OUTPUT_INVALID = "model_output_invalid"
+    MODEL_REQUEST_FAILED = "model_request_failed"
     AGENT_INPUT_INVALID = "agent_input_invalid"
     SPECIALIST_OUTPUT_MISSING = "specialist_output_missing"
     DATABASE_ERROR = "database_error"
@@ -83,6 +84,21 @@ class ModelNotConfiguredError(ProcureGuardError):
     """Raised when a caller explicitly requests a model path without credentials."""
 
     code = ErrorCode.MODEL_NOT_CONFIGURED
+
+
+class ModelOutputInvalidError(ProcureGuardError):
+    """Raised when model output is not valid structured JSON/schema."""
+
+    code = ErrorCode.MODEL_OUTPUT_INVALID
+
+
+class ModelRequestError(ProcureGuardError):
+    """Raised when a configured model request was attempted but failed."""
+
+    code = ErrorCode.MODEL_REQUEST_FAILED
+
+    def __init__(self, message: str, *, details: dict[str, Any] | None = None) -> None:
+        super().__init__(message, code=ErrorCode.MODEL_REQUEST_FAILED, details=details)
 
 
 class RepositoryError(ProcureGuardError):

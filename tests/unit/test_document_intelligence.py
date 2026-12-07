@@ -180,3 +180,62 @@ def test_fact_evidence_ids_are_page_level() -> None:
         for fact in extraction["facts"]
         for evidence_id in fact["evidence_ids"]
     }
+
+
+from procureguard.core.errors import ModelRequestError
+
+
+class _FailingExtractor:
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def extract(self, **_kwargs):  # type: ignore[no-untyped-def]
+        raise self.exc
+
+
+def test_model_request_failure_is_safe_and_actionable() -> None:
+    pack = make_pack()
+    outcome = extract_documents(
+        pack,
+        use_model=True,
+        extractor=_FailingExtractor(ModelRequestError("Gemini request failed due to quota/rate limits. Retry later or check project quota.", details={"status": 429})),
+    )
+
+    assert outcome.model_calls == 1
+    assert outcome.model_attempted is True
+    assert outcome.model_succeeded is False
+    assert outcome.model_failed is True
+    assert isinstance(outcome.model_result, dict)
+    assert outcome.model_result["input_tokens"] is None
+    assert outcome.model_result["output_tokens"] is None
+    assert "quota/rate" in str(outcome.model_result.get("error"))
+
+    codes = [e.code.value for e in outcome.escalations]
+    assert "model_output_rejected" in codes
+    messages = [e.message for e in outcome.escalations]
+    assert any("failed safely" in m.lower() for m in messages)
+
+
+def test_model_request_failure_telemetry_distinguishes_attempt() -> None:
+    pack = make_pack()
+    request = AgentRequest(
+        agent_name=AgentName.DOCUMENT_INTELLIGENCE,
+        pack=pack,
+        parameters={"use_model": True},
+    )
+    result = document_agent.run(
+        request,
+        use_model=True,
+        extractor=_FailingExtractor(ModelRequestError("Configured Gemini model was not available (gemini-x). Check GEMINI_MODEL.")),
+    )
+
+    t = result.telemetry
+    assert t.model_calls == 1
+    assert t.model_attempted is True
+    assert t.model_succeeded is False
+    assert t.model_failed is True
+    assert t.input_tokens is None
+    assert t.output_tokens is None
+    assert t.estimated_cost_usd is None
+    assert t.validation_outcome.value == "failed"
+    assert "failed safely" in (t.notes or "").lower()

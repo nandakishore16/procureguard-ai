@@ -27,6 +27,12 @@ def result_from_outcome(
     latency_ms = max((completed_at - started_at).total_seconds() * 1000.0, 0.0)
     model_result = outcome.model_result
     if isinstance(model_result, dict) and outcome.model_calls > 0:
+        failed = bool(outcome.model_failed) or bool(model_result.get("error"))
+        succeeded = bool(outcome.model_succeeded)
+        if not outcome.model_attempted and outcome.model_calls > 0:
+            # backward-safe fallback
+            succeeded = not failed
+        attempted = bool(outcome.model_attempted) or outcome.model_calls > 0
         telemetry = model_telemetry(
             model=str(model_result.get("model") or resolved_settings.gemini_model),
             prompt_version=str(model_result.get("prompt_version") or "unknown"),
@@ -35,9 +41,16 @@ def result_from_outcome(
             output_tokens=model_result.get("output_tokens"),
             input_cost_per_million_usd=resolved_settings.gemini_input_cost_per_million_usd,
             output_cost_per_million_usd=resolved_settings.gemini_output_cost_per_million_usd,
-            validation_outcome=ValidationOutcome.PASSED,
+            validation_outcome=ValidationOutcome.FAILED if failed else ValidationOutcome.PASSED,
             model_calls=outcome.model_calls,
-            notes="Gemini structured extraction; token usage reported by provider only.",
+            model_attempted=attempted,
+            model_succeeded=bool(succeeded),
+            model_failed=bool(failed),
+            notes=(
+                f"Model request attempted but failed safely: {model_result.get('error')}"
+                if failed
+                else "Gemini structured extraction; token usage reported by provider only."
+            ),
         )
     else:
         telemetry = deterministic_telemetry(latency_ms=round(latency_ms, 3))

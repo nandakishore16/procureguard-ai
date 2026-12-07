@@ -96,9 +96,11 @@ def _safe_error(agent_name: str, exc: Exception) -> dict[str, Any]:
             "message": "Specialist input or output failed schema validation.",
             "agent_name": agent_name,
         }
+    # Do not leak provider/SDK internals; keep message actionable and safe.
+    name = type(exc).__name__
     return {
         "error_code": "internal_error",
-        "message": f"Specialist execution failed safely ({type(exc).__name__}).",
+        "message": f"Specialist execution failed safely ({name}). Check logs/configuration.",
         "agent_name": agent_name,
     }
 
@@ -510,7 +512,11 @@ def _aggregate_telemetry(
 ) -> Telemetry:
     latency_ms = max((completed_at - started_at).total_seconds() * 1000.0, 0.0)
     model_calls = sum(result.telemetry.model_calls for result in results)
+    attempted = any(result.telemetry.model_attempted for result in results) or model_calls > 0
+    succeeded = any(result.telemetry.model_succeeded for result in results)
+    failed = any(result.telemetry.model_failed for result in results)
     if model_calls == 0:
+        # Preserve explicit deterministic state; do not fabricate model execution.
         return deterministic_telemetry(latency_ms=round(latency_ms, 3))
 
     model_results = [result for result in results if result.telemetry.model_calls > 0]
@@ -534,6 +540,11 @@ def _aggregate_telemetry(
         if all(value is not None for value in cost_values)
         else None
     )
+    notes = "Aggregated from specialist telemetry; unavailable usage is reported as null."
+    if failed and not succeeded:
+        notes = "Model execution was attempted but failed safely; no token/cost fabrication."
+    elif failed and succeeded:
+        notes = "Aggregated from specialist telemetry; some model calls failed safely; successful call usage is reported."
     return Telemetry(
         model=next(
             (result.telemetry.model for result in model_results if result.telemetry.model), None
@@ -551,8 +562,11 @@ def _aggregate_telemetry(
         estimated_cost_usd=estimated_cost,
         latency_ms=round(latency_ms, 3),
         model_calls=model_calls,
-        validation_outcome=ValidationOutcome.PASSED,
-        notes="Aggregated from specialist telemetry; unavailable usage is reported as null.",
+        validation_outcome=ValidationOutcome.FAILED if failed else ValidationOutcome.PASSED,
+        notes=notes,
+        model_attempted=attempted,
+        model_succeeded=succeeded,
+        model_failed=failed,
     )
 
 

@@ -23,3 +23,6 @@ class AgentOutcome:
     confidence: Confidence | None = None
     model_result: Any | None = None
     model_calls: int = 0
+    model_attempted: bool = False
+    model_succeeded: bool = False
+    model_failed: bool = False

@@ -63,6 +63,9 @@ def deterministic_telemetry(
         tool_calls=0,
         validation_outcome=validation_outcome,
         notes=notes,
+        model_attempted=False,
+        model_succeeded=False,
+        model_failed=False,
     )
 
 
@@ -79,6 +82,9 @@ def model_telemetry(
     retries: int = 0,
     model_calls: int = 1,
     notes: str | None = None,
+    model_attempted: bool = True,
+    model_succeeded: bool = True,
+    model_failed: bool = False,
 ) -> Telemetry:
     """Build telemetry for a model-backed run using reported usage only."""
     return Telemetry(
@@ -98,4 +104,7 @@ def model_telemetry(
         tool_calls=0,
         validation_outcome=validation_outcome,
         notes=notes,
+        model_attempted=model_attempted,
+        model_succeeded=model_succeeded,
+        model_failed=model_failed,
     )

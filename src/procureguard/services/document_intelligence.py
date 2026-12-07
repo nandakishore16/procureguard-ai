@@ -16,7 +16,7 @@ from typing import Any
 from pydantic import Field, ValidationError
 
 from procureguard.config import Settings, get_settings
-from procureguard.core.errors import ModelNotConfiguredError
+from procureguard.core.errors import ModelNotConfiguredError, ModelOutputInvalidError, ModelRequestError
 from procureguard.schemas.agents import (
     DocumentExtraction,
     DocumentIntelligencePayload,
@@ -321,7 +321,7 @@ def extract_documents(
                 model_facts, rejected, signal, result = _model_facts_for_document(
                     document, resolved_extractor
                 )
-            except (ValidationError, ValueError, TypeError):
+            except (ValidationError, ValueError, TypeError, ModelOutputInvalidError):
                 escalations.append(
                     make_escalation(
                         code=EscalationCode.MODEL_OUTPUT_REJECTED,
@@ -339,6 +339,36 @@ def extract_documents(
                 rejected_model_facts += 1
             except ModelNotConfiguredError:
                 raise
+            except ModelRequestError as exc:
+                # Model was configured and a request was attempted, but provider/request failed.
+                # Record the failed attempt (no fabricated tokens/cost) and surface a safe message.
+                model_results.append(
+                    {
+                        "model": resolved_settings.gemini_model,
+                        "prompt_version": PROMPT_VERSION,
+                        "input_tokens": None,
+                        "output_tokens": None,
+                        "error": exc.message,
+                        "error_code": exc.code.value,
+                        "attempted": True,
+                        "succeeded": False,
+                    }
+                )
+                escalations.append(
+                    make_escalation(
+                        code=EscalationCode.MODEL_OUTPUT_REJECTED,
+                        subject=document.document_id,
+                        message=(
+                            f"Gemini-assisted extraction was attempted for {document.document_id} "
+                            f"but failed safely: {exc.message}"
+                        ),
+                        severity=Severity.HIGH,
+                        missing_evidence=["successful model extraction (or run deterministic mode)"],
+                        blocking=False,
+                        evidence_ids=[],
+                    )
+                )
+                rejected_model_facts += 1
             else:
                 model_results.append(result)
                 if signal is not None:
@@ -474,22 +504,42 @@ def extract_documents(
 
     model_result = None
     if model_results:
+        def _get(obj, name):
+            return obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
+        successful = [r for r in model_results if not (isinstance(r, dict) and r.get("error"))]
+        token_source = successful
         input_tokens = (
-            sum(result.input_tokens for result in model_results)
-            if all(result.input_tokens is not None for result in model_results)
+            sum(_get(r, "input_tokens") for r in token_source)
+            if token_source and all(_get(r, "input_tokens") is not None for r in token_source)
             else None
         )
         output_tokens = (
-            sum(result.output_tokens for result in model_results)
-            if all(result.output_tokens is not None for result in model_results)
+            sum(_get(r, "output_tokens") for r in token_source)
+            if token_source and all(_get(r, "output_tokens") is not None for r in token_source)
             else None
         )
+        last = model_results[-1]
         model_result = {
-            "model": model_results[0].model,
-            "prompt_version": model_results[0].prompt_version,
+            "model": _get(last, "model"),
+            "prompt_version": _get(last, "prompt_version"),
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
         }
+        if isinstance(last, dict) and last.get("error"):
+            model_result["error"] = last.get("error")
+            model_result["error_code"] = last.get("error_code")
+
+    model_attempted = bool(model_results)
+    model_succeeded = any(not (isinstance(r, dict) and r.get("error")) for r in model_results)
+    model_failed = any(isinstance(r, dict) and r.get("error") for r in model_results)
+
+    # Reflect actual model usage in payload.
+    payload = DocumentIntelligencePayload(
+        documents=document_results,
+        fact_count=len(all_facts),
+        missing_information=missing_information,
+        model_used=model_succeeded,
+    )
 
     return AgentOutcome(
         status=status,
@@ -504,4 +554,7 @@ def extract_documents(
         confidence=overall_confidence,
         model_result=model_result,
         model_calls=len(model_results),
+        model_attempted=model_attempted,
+        model_succeeded=model_succeeded,
+        model_failed=model_failed,
     )

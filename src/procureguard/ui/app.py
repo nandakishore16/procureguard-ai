@@ -238,12 +238,24 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
         "model": result.telemetry.model,
         "prompt_version": result.telemetry.prompt_version,
         "model_calls": result.telemetry.model_calls,
+        "model_attempted": getattr(result.telemetry, "model_attempted", result.telemetry.model_calls > 0),
+        "model_succeeded": getattr(result.telemetry, "model_succeeded", result.telemetry.model_calls > 0),
+        "model_failed": getattr(result.telemetry, "model_failed", False),
+        "deterministic_execution": (not getattr(result.telemetry, "model_attempted", result.telemetry.model_calls > 0) and result.telemetry.model_calls == 0),
         "input_tokens": result.telemetry.input_tokens,
         "output_tokens": result.telemetry.output_tokens,
         "estimated_cost_usd": str(result.telemetry.estimated_cost_usd)
         if result.telemetry.estimated_cost_usd is not None
         else None,
-        "validation_outcome": result.telemetry.validation_outcome.value,
+        "execution_mode": (
+            "deterministic"
+            if not getattr(result.telemetry, "model_attempted", result.telemetry.model_calls > 0) and result.telemetry.model_calls == 0
+            else "model_succeeded"
+            if getattr(result.telemetry, "model_succeeded", False) and not getattr(result.telemetry, "model_failed", False)
+            else "model_failed"
+            if getattr(result.telemetry, "model_failed", False) and not getattr(result.telemetry, "model_succeeded", False)
+            else "model_mixed"
+        ),
         "notes": result.telemetry.notes,
         "deterministic_execution": result.telemetry.model_calls == 0,
     }
