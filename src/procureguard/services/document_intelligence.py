@@ -16,7 +16,11 @@ from typing import Any
 from pydantic import Field, ValidationError
 
 from procureguard.config import Settings, get_settings
-from procureguard.core.errors import ModelNotConfiguredError, ModelOutputInvalidError, ModelRequestError
+from procureguard.core.errors import (
+    ModelNotConfiguredError,
+    ModelOutputInvalidError,
+    ModelRequestError,
+)
 from procureguard.schemas.agents import (
     DocumentExtraction,
     DocumentIntelligencePayload,
@@ -363,7 +367,9 @@ def extract_documents(
                             f"but failed safely: {exc.message}"
                         ),
                         severity=Severity.HIGH,
-                        missing_evidence=["successful model extraction (or run deterministic mode)"],
+                        missing_evidence=[
+                            "successful model extraction (or run deterministic mode)"
+                        ],
                         blocking=False,
                         evidence_ids=[],
                     )
@@ -504,8 +510,10 @@ def extract_documents(
 
     model_result = None
     if model_results:
+
         def _get(obj, name):
             return obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
+
         successful = [r for r in model_results if not (isinstance(r, dict) and r.get("error"))]
         token_source = successful
         input_tokens = (

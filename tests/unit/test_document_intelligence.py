@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from procureguard.agents.document_intelligence import agent as document_agent
+from procureguard.core.errors import ModelRequestError
 from procureguard.schemas.common import AgentName, AgentStatus
+from procureguard.schemas.envelope import AgentRequest
 from procureguard.schemas.findings import EscalationCode
 from procureguard.services.document_intelligence import extract_documents
 from procureguard.services.evidence import page_evidence_id
@@ -182,9 +184,6 @@ def test_fact_evidence_ids_are_page_level() -> None:
     }
 
 
-from procureguard.core.errors import ModelRequestError
-
-
 class _FailingExtractor:
     def __init__(self, exc: Exception) -> None:
         self.exc = exc
@@ -198,7 +197,12 @@ def test_model_request_failure_is_safe_and_actionable() -> None:
     outcome = extract_documents(
         pack,
         use_model=True,
-        extractor=_FailingExtractor(ModelRequestError("Gemini request failed due to quota/rate limits. Retry later or check project quota.", details={"status": 429})),
+        extractor=_FailingExtractor(
+            ModelRequestError(
+                "Gemini request failed due to quota/rate limits. Retry later or check project quota.",
+                details={"status": 429},
+            )
+        ),
     )
 
     assert outcome.model_calls == 1
@@ -219,6 +223,7 @@ def test_model_request_failure_is_safe_and_actionable() -> None:
 def test_model_request_failure_telemetry_distinguishes_attempt() -> None:
     pack = make_pack()
     request = AgentRequest(
+        run_id="run-model-failure-test",
         agent_name=AgentName.DOCUMENT_INTELLIGENCE,
         pack=pack,
         parameters={"use_model": True},
@@ -226,7 +231,11 @@ def test_model_request_failure_telemetry_distinguishes_attempt() -> None:
     result = document_agent.run(
         request,
         use_model=True,
-        extractor=_FailingExtractor(ModelRequestError("Configured Gemini model was not available (gemini-x). Check GEMINI_MODEL.")),
+        extractor=_FailingExtractor(
+            ModelRequestError(
+                "Configured Gemini model was not available (gemini-x). Check GEMINI_MODEL."
+            )
+        ),
     )
 
     t = result.telemetry

@@ -113,12 +113,14 @@ class GeminiStructuredExtractor:
             safe = "Gemini request was rejected due to authentication/permission. Check GEMINI_API_KEY and project access."
         elif "quota" in lower or "rate" in lower or "resource_exhausted" in lower or status == 429:
             safe = "Gemini request failed due to quota/rate limits. Retry later or check project quota."
-        elif "not found" in lower and "model" in lower or status == 404:
+        elif ("not found" in lower and "model" in lower) or status == 404:
             safe = f"Configured Gemini model was not available ({self._settings.gemini_model}). Check GEMINI_MODEL."
         elif "invalid" in lower or status == 400:
             safe = f"Gemini request was rejected as invalid by the provider (HTTP {status or 400}). Check model/request compatibility."
         elif "timeout" in lower or "deadline" in lower:
-            safe = "Gemini request timed out. Check network access or increase GEMINI_TIMEOUT_SECONDS."
+            safe = (
+                "Gemini request timed out. Check network access or increase GEMINI_TIMEOUT_SECONDS."
+            )
         else:
             safe = f"Gemini request failed ({type(exc).__name__}). Check model configuration and provider availability."
         return ModelRequestError(
@@ -145,7 +147,6 @@ def _response_text(response: Any) -> str:
             if isinstance(part_text, str) and part_text.strip():
                 return part_text
     return "{}"
-
 
 
 class StructuredExtractor(Protocol):
