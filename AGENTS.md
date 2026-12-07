@@ -139,12 +139,18 @@ procureguard-ai/
     └── contract/
 ```
 
-As of December 6, 2026, the six specialist agents (including Product Discovery) are
+As of December 7, 2026, the six specialist agents (including Product Discovery) are
 implemented as deterministic Python services with independently callable entry points
-under `src/procureguard/agents/`. LangGraph orchestration (`src/procureguard/services/orchestration.py`),
-SQLite persistence (`src/procureguard/persistence/`), FastAPI analysis/dataset/run/review/upload routes,
-a FastMCP server exposing 7 read-only tools, and a Gradio reviewer UI (`src/procureguard/ui/`) are implemented and verified by local tests/smoke runs.
-External MCP stdio client demo (`scripts/mcp_client_demo.py`) was verified. Langfuse integration code exists but external export is not verified; live Gemini call is not verified without a real credential; Docker build/runtime not executed this session. These unverified items must not be described as complete.
+under src/procureguard/agents/. LangGraph orchestration (src/procureguard/services/orchestration.py),
+SQLite persistence (src/procureguard/persistence/), FastAPI analysis/dataset/run/review/upload routes,
+a FastMCP server exposing 7 read-only tools, and a Gradio reviewer UI (src/procureguard/ui/) are implemented and verified by local tests/smoke runs.
+External MCP stdio client integration is verified (scripts/mcp_client_demo.py).
+UI rendering and field-mapping defects reported in manual review were resolved.
+
+Verified (December 7, 2026): 140 automated tests passed; 8/8 deterministic evaluation scenarios passed; Ruff checks passed.
+Live Gemini-assisted execution was verified with configured model gemini-3.5-flash-lite (limited paid calls): recorded full workflow used 5 model calls attempted, 970 input tokens, 2222 output tokens, estimated cost USD 0.005846; partial provider failures were handled safely. Separate Document Intelligence Gemini-assisted run latency: 36.57 seconds (recorded). Full-workflow latency was not separately recorded.
+
+Not verified: Langfuse external dashboard/export, Docker image build/runtime. No direct Kaya Amber integration was tested. These unverified items must not be described as complete.
 
 ## 6. Shared contract rules
 

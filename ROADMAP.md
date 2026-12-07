@@ -3,12 +3,22 @@
 **Challenge:** Kaya AI Grand Challenge 2026, Track 03 — Vertical Agents
 **Official brief:** <https://kaya-ai-grand-challenge.devpost.com/>
 **Submission deadline:** December 6, 2026, 11:45 PM IST
-**Current status (December 6, 2026, verified):** Phases 1-2 verified. Phase 3 deterministic
-Document Intelligence is implemented; Gemini-assisted path is config-gated (live call not verified without API key). Phases 4-5
-specialist services and LangGraph workflow are implemented. Phase 6 MCP server (7
-read-only tools, real FastMCP in-process client tests + external stdio client demo) and FastAPI analysis/dataset/run/review/upload routes are implemented. Phase 7 SQLite persistence and local telemetry are implemented; Langfuse integration code is implemented/config-gated (external export not verified). Gradio reviewer UI (6 tabs) is implemented. Dockerfile/docker-compose are provided; Docker build/runtime not executed in this session. Local verification: `132 passed, 1 warning`
-(non-blocking third-party FastAPI/OpenTelemetry deprecation), `ruff check .` pass,
-`ruff format --check .` pass, `pip check` no broken requirements. Evaluation report: `docs/evaluation-report.md`.
+**Current status (December 7, 2026, verified):** Phases 1-2 verified. Phase 3 deterministic
+Document Intelligence is implemented; Gemini-assisted extraction was verified live (limited paid calls) with
+gemini-3.5-flash-lite (partial provider failures handled safely). Phases 4-5 specialist services and
+LangGraph workflow are implemented. Phase 6 MCP server (7 read-only tools, real FastMCP in-process client tests
+and external stdio client demo) and FastAPI analysis/dataset/run/review/upload routes are implemented.
+Phase 7 SQLite persistence and local telemetry are implemented; Langfuse integration code is implemented/config-gated
+(external dashboard/export not verified). Gradio reviewer UI (6 tabs) is implemented and UI rendering/field-mapping
+defects were resolved. Dockerfile/docker-compose are provided; Docker image build/runtime not verified.
+Local verification: 140 passed, 1 warning (non-blocking third-party FastAPI/OpenTelemetry deprecation),
+
+uff check . pass, 
+uff format --check . pass, pip check no broken requirements.
+Deterministic evaluation: 8/8 scenarios passed (docs/evaluation-report.md).
+Live Gemini recorded (full workflow, Gemini-assisted): 5 model calls attempted, 970 input tokens, 2222 output tokens,
+estimated cost USD 0.005846; partial provider failures handled safely. Separate Document Intelligence Gemini-assisted
+run latency: 36.57 seconds (recorded). Full-workflow latency not separately recorded. No direct Kaya Amber integration tested.
 
 The roadmap is ordered by dependency, not by calendar. Each phase has a gate: do
 not start the next phase until the acceptance criteria are verified. In the final

@@ -3,16 +3,23 @@
 Evidence-backed multi-agent construction procurement intelligence for the
 **Kaya AI Grand Challenge 2026, Track 03 - Vertical Agents**.
 
-> **Current status (verified locally, December 6, 2026):** shared contracts, evidence ledger,
+> **Current status (verified locally, December 7, 2026):** shared contracts, evidence ledger,
 > deterministic confidence, document ingestion, labeled synthetic procurement pack,
 > six independently callable agents, LangGraph orchestration, SQLite persistence,
 > FastAPI analysis/dataset/run/review/upload endpoints, FastMCP server with 7 read-only tools,
-> Gradio reviewer UI (6 tabs), reproducible deterministic evaluation runner/report, and
-> lightweight Langfuse integration (config-gated) are implemented. Local verification:
-> `132 passed, 1 warning` (third-party FastAPI/OpenTelemetry deprecation), `ruff check .` pass,
-> `ruff format --check .` pass, `pip check` no broken requirements.
-> **Not verified:** live Gemini model call with a real API credential (no `GEMINI_API_KEY` configured in `.env`),
-> external Langfuse dashboard export confirmation, Docker image build/runtime (Docker installed but image build not executed in this session).
+> Gradio reviewer UI (6 tabs; rendering/field-mapping defects resolved), reproducible deterministic
+> evaluation runner/report, and lightweight Langfuse integration (config-gated) are implemented.
+> **Local verification:** 140 passed, 1 warning (third-party FastAPI/OpenTelemetry deprecation),
+> 
+uff check . pass, 
+uff format --check . pass, pip check no broken requirements.
+> **Deterministic evaluation:** 8/8 scenarios passed (docs/evaluation-report.md).
+> **Live Gemini (verified, limited paid calls):** model gemini-3.5-flash-lite. Recorded full
+> workflow (Gemini-assisted): 5 model calls attempted, 970 input tokens, 2222 output tokens,
+> estimated cost USD 0.005846; partial provider failures were handled safely (no fabricated tokens/costs/success).
+> Separate Document Intelligence Gemini-assisted run latency: 36.57 seconds (recorded). Full-workflow latency was not separately recorded.
+> **MCP:** external stdio client integration verified (scripts/mcp_client_demo.py, 7 tools discovered).
+> **Not verified:** Langfuse external dashboard/export, Docker image build/runtime, direct Kaya Amber integration.
 
 ## Problem statement and solution
 
@@ -224,9 +231,9 @@ missing pricing/usage is shown as unavailable/zero-config, never invented. Live 
 
 ## Known limitations
 
-- Live Gemini-assisted extraction not verified with a real credential (config path exists).
+- Langfuse external dashboard/export not verified (integration code is config-gated; local telemetry is the verified fallback).
 - Langfuse dashboard export not externally verified (SDK/config path implemented; local fallback works).
-- Docker image build/runtime not executed in this session (Docker installed; compose/Dockerfile provided).
+- Docker image build/runtime not verified (Docker installed; compose/Dockerfile provided).
 - Gradio UI is a functional reviewer console, not a production auth/multi-user deployment.
 - Evaluation scenarios are deterministic sanity/regression checks, not statistical real-world accuracy benchmarks.
 
