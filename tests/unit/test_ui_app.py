@@ -168,3 +168,72 @@ def test_render_with_product_discovery_disabled() -> None:
     _assert_render_outputs(outputs)
     disc_df = outputs[15]
     assert disc_df.empty
+
+
+def test_bid_ranking_and_ineligibility_reason_mappings() -> None:
+    """UI maps actual bid-leveling payload fields (ranking list + disqualification_reasons)."""
+    out = run_ui_assessment("dc-electrical-01", "", None, False, False, "", "")
+    assert out["ok"] is True
+    outputs = _render(out)
+    bid_df = outputs[9]
+    by_id = {row["supplier_id"]: row for row in bid_df.to_dict("records")}
+
+    # Eligible ranked suppliers get actual ranking positions from payload.ranking.
+    assert by_id["SUP-ATLAS"]["ranking"] == 1
+    assert by_id["SUP-COBALT"]["ranking"] == 2
+    assert by_id["SUP-ATLAS"]["ineligibility_reasons"] == "None"
+    assert by_id["SUP-COBALT"]["ineligibility_reasons"] == "None"
+
+    # Ineligible supplier shows actual disqualification reason and is not assigned a fake rank.
+    beacon = by_id["SUP-BEACON"]
+    assert beacon["ranking"] in ("Unranked", "N/A", "Unavailable")
+    assert "no unit price" in str(beacon["ineligibility_reasons"]).lower()
+    assert beacon["ineligibility_reasons"] not in ("", "None")
+
+
+def test_product_discovery_field_mappings_and_missing_values() -> None:
+    """Product discovery maps actual ProductAlternative schema fields."""
+    out = run_ui_assessment("dc-electrical-01", "", None, False, True, "UPS", "45000")
+    assert out["ok"] is True
+    outputs = _render(out)
+    disc_df = outputs[15]
+    assert not disc_df.empty
+    row = disc_df.iloc[0].to_dict()
+
+    # Mapped from actual payload fields.
+    assert row["product_id"] == "SYN-UPS-500A"
+    assert "500 kva" in str(row["name"]).lower()  # description
+    assert str(row["manufacturer"]).lower().startswith("ampereworks")
+    assert str(row["category"]).lower() == "ups"  # from query category
+    assert float(row["unit_price"]) == 43800.0  # reference_price
+    assert str(row["currency"]) == "USD"
+    assert float(row["match_score"]) == 1.0
+    assert str(row["synthetic"]).lower() in ("true", "1")
+
+    # Lead time is genuinely missing in schema/payload -> unavailable, not fabricated.
+    assert row["lead_time_days"] in (None, "Unavailable", "N/A")
+
+
+def test_schedule_affected_tasks_empty_vs_missing_and_zero_distinct() -> None:
+    out = run_ui_assessment("dc-electrical-01", "", None, False, False, "", "")
+    assert out["ok"] is True
+    outputs = _render(out)
+    risk_df = outputs[14]
+    rows = {str(r["supplier"]): r for r in risk_df.to_dict("records")}
+    # COBALT has empty affected_tasks list in actual payload.
+    cobalt = rows["Cobalt Electric Supply (Synthetic)"]
+    assert cobalt["affected_tasks"] == "No affected tasks"
+
+    # Atlas has known affected tasks.
+    atlas = rows["Atlas Grid Systems (Synthetic)"]
+    assert "T-COMMISSION" in str(atlas["affected_tasks"])
+
+    # Missing-vs-zero sanity: _display/_safe_float keep valid zero distinct.
+    from procureguard.ui.app import _display, _safe_float
+
+    assert _display(0) == 0
+    assert _display(0.0) == 0.0
+    assert _display(None) == "Unavailable"
+    assert _safe_float(0) == 0.0
+    assert _safe_float("0") == 0.0
+    assert _safe_float(None) is None

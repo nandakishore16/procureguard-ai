@@ -250,20 +250,39 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
 
     # Bid
     bid_rows = []
+    ranking_list = bid.get("ranking", []) or []
+    rank_by_supplier = {supplier_id: idx + 1 for idx, supplier_id in enumerate(ranking_list)}
     for e in bid.get("evaluations", []):
+        supplier_id = e.get("supplier_id")
+        disqualification_reasons = e.get("disqualification_reasons")
+        if disqualification_reasons is None:
+            reasons_display = "Unavailable"
+        elif isinstance(disqualification_reasons, list) and len(disqualification_reasons) == 0:
+            reasons_display = "None"
+        elif isinstance(disqualification_reasons, list):
+            reasons_display = "; ".join(str(r) for r in disqualification_reasons)
+        else:
+            reasons_display = str(disqualification_reasons)
+
+        # Ranking is provided at payload level as ordered eligible supplier IDs.
+        derived_rank = rank_by_supplier.get(supplier_id)
         bid_rows.append(
             {
-                "ranking": e.get("ranking"),
+                "ranking": derived_rank
+                if derived_rank is not None
+                else ("Unranked" if e.get("eligible") is False else "Unavailable"),
                 "supplier": e.get("supplier_name"),
-                "supplier_id": e.get("supplier_id"),
+                "supplier_id": supplier_id,
                 "quoted_total": _display(e.get("quoted_total")),
                 "evaluated_total": _display(e.get("evaluated_total")),
                 "currency": e.get("currency"),
-                "tax": _display(e.get("tax_amount")),
-                "freight": _display(e.get("freight_amount")),
-                "additional_scope": _display(e.get("additional_scope_cost")),
+                "tax": _display(e.get("tax_cost", e.get("tax_amount"))),
+                "freight": _display(e.get("freight_cost", e.get("freight_amount"))),
+                "additional_scope": _display(
+                    e.get("exclusions_cost", e.get("additional_scope_cost"))
+                ),
                 "eligible": e.get("eligible"),
-                "ineligibility_reasons": "; ".join(e.get("ineligibility_reasons", [])),
+                "ineligibility_reasons": reasons_display,
             }
         )
     line_rows = []
@@ -318,6 +337,15 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
     # Risk/schedule
     risk_rows = []
     for d in sched.get("deliveries", []):
+        affected = d.get("affected_tasks")
+        if "affected_tasks" not in d or affected is None:
+            affected_display = "Unavailable"
+        elif isinstance(affected, list) and len(affected) == 0:
+            affected_display = "No affected tasks"
+        elif isinstance(affected, list):
+            affected_display = ", ".join(str(x) for x in affected)
+        else:
+            affected_display = str(affected)
         risk_rows.append(
             {
                 "supplier": d.get("supplier_name"),
@@ -326,22 +354,31 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                 "variance_days": _display(d.get("variance_days")),
                 "late": d.get("late"),
                 "downstream_impact_days": _display(d.get("downstream_impact_days")),
-                "affected_tasks": ", ".join(d.get("affected_tasks", [])),
+                "affected_tasks": affected_display,
             }
         )
     risk_df = _df(risk_rows)
     disc_rows = []
     if disc:
+        query_category = (disc.get("query") or {}).get("category")
         for m in disc.get("matches", []):
+            attrs = m.get("attributes") or {}
+            # Map to actual ProductAlternative schema fields; do not fabricate missing values.
+            name = m.get("description") or m.get("name") or m.get("manufacturer")
+            category = m.get("category") or query_category or attrs.get("category")
+            unit_price = m.get("reference_price", m.get("unit_price"))
+            lead_time = m.get("lead_time_days", attrs.get("lead_time_days"))
+            score = m.get("match_score", m.get("score"))
             disc_rows.append(
                 {
-                    "product_id": m.get("product_id"),
-                    "name": m.get("name"),
-                    "category": m.get("category"),
-                    "unit_price": m.get("unit_price"),
-                    "currency": m.get("currency"),
-                    "lead_time_days": m.get("lead_time_days"),
-                    "score": m.get("score"),
+                    "product_id": _display(m.get("product_id")),
+                    "name": _display(name),
+                    "manufacturer": _display(m.get("manufacturer")),
+                    "category": _display(category),
+                    "unit_price": _display(unit_price),
+                    "currency": _display(m.get("currency")),
+                    "lead_time_days": _display(lead_time),
+                    "match_score": _display(score),
                     "synthetic": m.get("synthetic"),
                 }
             )
@@ -524,8 +561,15 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
 
         with gr.Tabs():
             with gr.Tab("Assessment"):
+                gemini_status = (
+                    "configured" if s.gemini_configured else "not configured (deterministic-only)"
+                )
                 gr.Markdown(
-                    "### Run procurement assessment\nSynthetic demo data is labeled. Uploaded documents are ingested as evidence but are not treated as a complete procurement pack unless you provide a full validated JSON pack."
+                    "### Run procurement assessment\n"
+                    "- **Synthetic dataset:** labeled demo pack bundled in the repo (safe to run).\n"
+                    "- **Custom procurement pack JSON:** provide a full, schema-valid procurement pack (RFQ/quotations/requirements/schedule as needed). This is the supported way to run a complete custom assessment.\n"
+                    "- **Document evidence upload:** ingests PDF/CSV/XLSX/JSON/text as evidence for inspection/extraction. **Not automatically converted into a complete procurement pack.** Missing structured fields will produce escalations.\n"
+                    f"- **Gemini-assisted mode:** {gemini_status}. No credentials are shown."
                 )
                 with gr.Row():
                     dataset = gr.Dropdown(
@@ -560,8 +604,14 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                     status = gr.Textbox(label="Status")
                     recommendation = gr.Textbox(label="Recommendation")
                     recommended_supplier = gr.Textbox(label="Recommended supplier")
-                metrics = gr.Code(label="Execution metrics / telemetry (actual)", language="json")
-                report_json = gr.Code(label="Structured assessment report (JSON)", language="json")
+                with gr.Accordion("Execution metrics / telemetry (JSON)", open=False):
+                    metrics = gr.Code(
+                        label="Execution metrics / telemetry (actual)", language="json"
+                    )
+                with gr.Accordion("Structured assessment report (JSON)", open=False):
+                    report_json = gr.Code(
+                        label="Structured assessment report (JSON)", language="json"
+                    )
                 report_msg = gr.Textbox(label="Report export status", interactive=False)
 
             with gr.Tab("Bid Analysis"):
@@ -599,11 +649,14 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                 esc_df = gr.Dataframe(
                     label="Escalations (blocking/non-blocking)", interactive=False
                 )
-                findings_json = gr.Code(label="Findings JSON", language="json")
-                esc_json = gr.Code(label="Escalations JSON", language="json")
-                evidence_json = gr.Code(
-                    label="Evidence index (from assessed pack)", language="json"
-                )
+                with gr.Accordion("Findings JSON (full)", open=False):
+                    findings_json = gr.Code(label="Findings JSON", language="json")
+                with gr.Accordion("Escalations JSON (full)", open=False):
+                    esc_json = gr.Code(label="Escalations JSON", language="json")
+                with gr.Accordion("Evidence index JSON (full)", open=False):
+                    evidence_json = gr.Code(
+                        label="Evidence index (from assessed pack)", language="json"
+                    )
                 gr.Markdown("#### Record advisory human review decision")
                 with gr.Row():
                     decision = gr.Dropdown(
@@ -625,11 +678,13 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                 history_df = gr.Dataframe(label="Recent runs (persisted)", interactive=False)
                 run_lookup = gr.Textbox(label="Run ID to inspect")
                 load_run_btn = gr.Button("Load run details")
-                run_details = gr.Code(label="Run details / result JSON", language="json")
+                with gr.Accordion("Run details / result JSON", open=False):
+                    run_details = gr.Code(label="Run details / result JSON", language="json")
                 timeline_df = gr.Dataframe(
                     label="Agent execution timeline/events", interactive=False
                 )
-                obs_json = gr.Code(label="Selected run telemetry", language="json")
+                with gr.Accordion("Selected run telemetry JSON", open=False):
+                    obs_json = gr.Code(label="Selected run telemetry", language="json")
 
             with gr.Tab("Evaluation"):
                 gr.Markdown(
