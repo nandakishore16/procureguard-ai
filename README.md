@@ -13,7 +13,7 @@ deprecation warning. Ruff lint and formatting passed.
 
 The synthetic held-out suite measured **8/8 recommendations**, **9/9 source
 citations** and **3/3 safe abstentions**. The report lists expected and actual
-results, regression counts and measured latency. [Evaluation report](docs/evaluation-report.md)
+results, regression counts and measured latency. [Evaluation report](docs/evaluation-report.md) ? [JSON results](docs/evaluation-report.json)
 
 The external MCP stdio demo discovered seven tools and recommended
 `SUP-COBALT` for the bundled pack and `SYN-SUP-FEN` for the held-out document pack.
@@ -24,12 +24,10 @@ callbacks completed and rendered the reviewer outputs. A REST upload of seven te
 unsupported extension with HTTP 415 and returned `insufficient_evidence` for an
 explicit empty document list.
 
-On December 8, one live Gemini attempt using `gemini-3.5-flash-lite` was rejected
-for authentication or permission. The workflow returned `insufficient_evidence`
-after 3,386.160 ms. Provider token counts and estimated cost were unavailable.
-The December 7 live run remains historical evidence. It recorded 5 attempted
-calls, 970 input tokens, 2,222 output tokens and an estimated USD 0.005846 cost,
-with partial provider failures.
+Release verification authenticated the existing Gemini credential and completed
+one controlled `gemini-3.5-flash-lite` extraction. Its source-validated price fed
+the deterministic bid calculation. The run used 191 input tokens, 584 output
+tokens and an estimated USD 0.001517. [Release verification](docs/release-verification.md)
 
 Docker Compose configuration validation passed. The local Docker client reported that its engine
 pipe was unavailable, so image build and runtime remain unverified. External
@@ -120,12 +118,14 @@ Python 3.12, FastAPI, Pydantic v2, google-genai, LangGraph, FastMCP, PyMuPDF, Pa
 
 ## Windows installation and startup (PowerShell)
 
+Install Python 3.12 and add it to PATH, then run these commands
+from the repository root. The deterministic demo runs with blank API keys.
+
 ```powershell
+python --version   # should report Python 3.12.x
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-Copy-Item .env.example .env   # optional; keep secrets blank unless you have them
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Run checks:

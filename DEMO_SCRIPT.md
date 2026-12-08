@@ -1,61 +1,63 @@
-# ProcureGuard AI - 5 Minute Demo Script
+# ProcureGuard AI demo
 
-## 0:00-0:30 Problem
-- Construction procurement decisions fail on messy evidence: inconsistent bids, missing prices/scope, non-compliant submittals, delivery slips.
-- ProcureGuard is read-only decision support: it produces evidence-backed recommendations and escalates to humans. No POs, no vendor contact.
+The presentation runs approximately 4 minutes 30 seconds. Prepare the files and start Gradio before the timer. All inputs use fictional suppliers and synthetic data.
 
-## 0:30-1:15 Architecture / agents
-- Show 6 specialist agents: Document Intelligence, Bid Leveling, Compliance, Schedule & Delivery Risk, Product Discovery, Governance & Reviewer.
-- Emphasize: independently callable via MCP; validated JSON; deterministic core; evidence IDs; fail-closed human review.
+## Prepare in PowerShell
 
-## 1:15-2:30 Live assessment (Gradio UI - Assessment tab)
-- Start UI: `.\.venv\Scripts\python.exe -m procureguard.ui` (http://127.0.0.1:7860).
-- Load synthetic dataset `dc-electrical-01` (labeled synthetic).
-- Run LangGraph assessment.
-- Show summary: status escalated, recommendation `recommend_for_review`, recommended supplier `SUP-COBALT`, human review required, confidence/metrics.
-
-## 2:30-3:15 Evidence and bid/compliance/risk
-- Bid Analysis tab: quoted vs evaluated totals, tax/freight/additional scope, ineligible bid and missing-price reason.
-- Compliance & Risk tab: requirement matrix (pass/fail/unverifiable), mandatory violation; delivery variance/late impact.
-- Evidence & Human Review tab: open finding/escalation JSON, evidence index with document/page/row/quote. Point out blocking vs non-blocking escalations.
-
-## 3:15-4:00 Human review + observability
-- Record advisory review decision (accept/reject/request more info) with reviewer identity and rationale.
-- Agent Observability tab: persisted run history, timeline/events, latency, model calls/tokens/cost (unavailable shown as unavailable; deterministic run shows model_calls=0).
-
-## 4:00-4:40 MCP interoperability
-- Run external MCP client: `.\.venv\Scripts\python.exe scripts/mcp_client_demo.py`.
-- Show 7 discovered tools and real `run_procurement_assessment` result over stdio MCP protocol.
-- Mention FastAPI endpoints (`/docs`) use same validated services.
-
-## 4:40-5:00 Close
-- Safety: synthetic data labeled, secrets external, no autonomous procurement actions.
-
-## Phase B upload demonstration
-
-Create the labeled synthetic files from the held-out corpus in PowerShell.
+From the repository root, after installing the project:
 
 ```powershell
 $fixture = Get-Content -Raw datasets/synthetic/evaluation-holdout/synthetic-holdout.json | ConvertFrom-Json
-$uploadDemoDir = New-Item -ItemType Directory -Force artifacts/demo-uploads
-foreach ($source in $fixture.sources.PSObject.Properties) {
-    [IO.File]::WriteAllText((Join-Path $uploadDemoDir.FullName $source.Name), $source.Value)
+foreach ($scenario in @('baseline', 'delayed-fenridge')) {
+    $demoDir = New-Item -ItemType Directory -Force "artifacts/release-demo/$scenario"
+    foreach ($source in $fixture.sources.PSObject.Properties) {
+        $content = $source.Value
+        if ($scenario -eq 'delayed-fenridge' -and $source.Name -eq 'synthetic-quotation-fen.txt') {
+            $content = $content.Replace('Delivery: 4 weeks', 'Delivery: 12 weeks')
+        }
+        [IO.File]::WriteAllText((Join-Path $demoDir.FullName $source.Name), $content)
+    }
 }
+.\.venv\Scripts\python.exe -m procureguard.ui
 ```
 
-Upload those seven files to Gradio, preview extraction, and run the assessment.
-Confirm Fenridge (`SYN-SUP-FEN`) ranks first at USD 161.00 versus Larkhaven at
-USD 200.50. Both fictional suppliers are compliant and on time. In a copy of
-`synthetic-quotation-fen.txt`, append an exclusion costing USD 40.51 to its
-freight clause. Replace the original quote in that run. Fenridge now evaluates
-to USD 201.51 and the recommendation changes to Larkhaven. Restoring the original
-quote and changing its 4-week lead time to 12 weeks also selects Larkhaven.
+Open **http://127.0.0.1:7860**. Each scenario directory should contain exactly these seven files:
 
-Use the Evidence & Human Review tab to inspect the source and corrective action
-for a missing price or conflicting quotation. Use the Evaluation tab to show
-the expected and actual outcomes. The stdio demo exercises both the bundled
-case and the ingested synthetic documents.
+- `synthetic-rfq.txt`
+- `synthetic-specification.txt`
+- `synthetic-schedule.txt`
+- `synthetic-quotation-fen.txt`
+- `synthetic-quotation-lark.txt`
+- `synthetic-submittal-fen.txt`
+- `synthetic-submittal-lark.txt`
 
-The current live Gemini request was rejected for authentication or permission.
-Show the deterministic path and its measured latency. Docker runtime and
-external Langfuse export remain unverified.
+Keep the scenario folders separate. The delayed scenario changes only the lead-time line in the Fenridge quotation.
+
+## Run of show
+
+| Time | Demo |
+|---|---|
+| 0:00–0:20 | Explain that ProcureGuard reconciles supplier documents and recommends a supplier for human review. All actions are advisory. |
+| 0:20–1:15 | In **Assessment**, leave **Custom procurement pack JSON** blank and keep **Use Gemini-assisted extraction** off. Add all seven files from `artifacts/release-demo/baseline` under **Upload procurement documents**. Click **Preview extraction / missing information** and confirm `ok`. Click **Run LangGraph assessment**. Show Fenridge, `SYN-SUP-FEN`, and its USD 161.00 evaluated total in **Bid Analysis**. Larkhaven totals USD 200.50. |
+| 1:15–2:05 | Clear the file selection and upload all seven files from `delayed-fenridge`. Preview and rerun. Larkhaven, `SYN-SUP-LARK`, is now recommended. Open **Compliance & Risk** and show Fenridge's delivery variance. In **Evidence & Human Review**, show the `late_delivery` row and its `corrective_action` in **Escalations (blocking/non-blocking)**. The **Evidence index JSON** resolves the cited source. |
+| 2:05–2:50 | Clear the uploads, select `dc-electrical-01`, check **Include product discovery**, set category to `ups` and paste `{"rating_kva": ">=500"}` into **Mandatory attributes (JSON)**. Run the assessment and open **Compliance & Risk → Catalog technical suitability**. Point to the suitability, constraint status and evidence columns. |
+| 2:50–3:35 | In a second PowerShell terminal, run the MCP demo command below. Show the seven discovered tools and both recommendations returned over stdio. |
+| 3:35–4:30 | Open **Evaluation** and click **Run evaluation suite**. Show **Evaluation summary** and **Scenario results** with expected and actual outcomes. Close on the two recommendations driven by the document change and the human review requirement. |
+
+## MCP and API commands
+
+The one MCP client command runs both modes sequentially. It starts its own stdio server and ingests the uploaded example from the same synthetic fixture.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/mcp_client_demo.py
+```
+
+The `BUNDLED SYNTHETIC DATASET` call uses `dataset_id=dc-electrical-01` and recommends `SUP-COBALT`. The `INGESTED SYNTHETIC UPLOADS` call passes seven ingested document records and recommends `SYN-SUP-FEN`.
+
+For the REST API, use a separate terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m procureguard
+```
+
+Open **http://127.0.0.1:8000/docs**, or check **http://127.0.0.1:8000/health**. See the [held-out evaluation report](docs/evaluation-report.md) for denominators and local timing.
