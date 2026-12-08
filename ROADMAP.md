@@ -13,9 +13,10 @@ scored 8/9 citations because the lead-time excerpt omitted its units. The
 extractor now retains the full source line. The expected outcomes were unchanged.
 [Evaluation report](docs/evaluation-report.md)
 
-Docker build and runtime, external Langfuse export and direct Kaya Amber
-integration remain unverified. The latest live Gemini attempt returned an
-authentication or permission failure and safely withheld a recommendation.
+Docker Desktop build, API and Gradio health, document uploads, and volume
+persistence across container recreation are verified. External Langfuse export
+and direct Kaya Amber integration remain unverified.
+[Release verification](docs/release-verification.md)
 
 ## Phase 1 — Foundation, configuration, and health
 
@@ -330,7 +331,7 @@ to a human reviewer with an auditable decision.
 - [x] One full synthetic scenario runs end-to-end with evidence and escalation.
 - [ ] Telemetry shows tokens, estimated cost, and latency per model call.
 - [ ] Langfuse failure does not break analysis (local fallback works).
-- [ ] Docker image builds and the health check passes inside the container.
+- [x] Docker image builds and the API and Gradio health checks pass inside their containers.
 - [x] `pytest` passes, including contract and end-to-end tests.
 - [ ] No secrets, real transactions, or fabricated facts exist in the repository or
       demo.
@@ -359,7 +360,7 @@ to a human reviewer with an auditable decision.
 | 15 | SQLite persistence | 8 | Verified locally |
 | 16 | Gradio reviewer UI | 8 | Verified locally |
 | 17 | Langfuse observability integration | 8 | Config-gated adapter; external export unverified |
-| 18 | Docker packaging | 8 | Dockerfile and Compose present; runtime unverified |
+| 18 | Docker packaging | 8 | Docker Desktop runtime verified for API, Gradio, uploads, and volume persistence |
 | 19 | Pytest coverage: unit, contract, integration, end-to-end | 1–8 | See current held-out report for regression totals |
 | 20 | Documentation, demo script, and honest limitations | 8 | README, roadmap, operating instructions and demo updated |
 
@@ -373,7 +374,7 @@ If time is short, the minimum credible submission is:
 3. All five specialist agents plus Product Discovery registered as MCP tools, with
    malformed requests returning structured errors rather than fabricated results.
 4. Synthetic dataset, evidence validation, deterministic financial math, escalation,
-   telemetry and documentation. Docker runtime still requires verification.
+   telemetry, Docker runtime verification, and documentation.
 
 Never replace a missing agent with a fabricated answer just to make a demo look
 complete.

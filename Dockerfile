@@ -13,6 +13,9 @@ COPY datasets ./datasets
 
 RUN pip install --upgrade pip && pip install .
 
+# The reviewer reads the recorded regression metrics from this report.
+COPY docs/evaluation-report.json ./docs/evaluation-report.json
+
 # Non-root runtime user
 RUN useradd -m -u 10001 appuser && mkdir -p /app/data /app/artifacts && chown -R appuser:appuser /app
 USER appuser

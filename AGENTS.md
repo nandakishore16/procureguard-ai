@@ -160,8 +160,10 @@ estimated cost in a workflow with partial provider failures. On December 8 one
 live request returned an authentication or permission failure with no usage
 reported. The Phase B integration is also covered by an injected extractor test.
 
-Docker build and runtime, external Langfuse export, and direct Kaya Amber
-integration remain unverified.
+Docker Desktop build and runtime passed for FastAPI and Gradio, including both
+deterministic assessment paths and persistence across container recreation.
+External Langfuse export and direct Kaya Amber integration remain unverified.
+[Docker verification](docs/release-verification.md#docker-runtime-verification)
 
 ## 6. Shared contract rules
 

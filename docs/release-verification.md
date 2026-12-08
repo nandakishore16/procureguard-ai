@@ -1,7 +1,8 @@
 # Release verification
 
-Release branch `round1-enhancement`. The application code under verification was
-`523de30`. Release preparation changed documentation only.
+Release branch `round1-enhancement`. The local release verification used application
+revision `523de30`. The Docker follow-up used the same Python application with the
+container configuration fixes described below.
 
 ## Gemini authentication and calculation
 
@@ -55,9 +56,52 @@ workflow both passed.
   citations and three of three safe abstentions. All ten metric groups, nine
   scenario outcomes and local report links matched the regenerated evidence.
   Latency is a per-run local measurement.
-- Docker's engine pipe was unavailable. Runtime verification was skipped.
-  External Langfuse export and direct Kaya Amber integration remain unverified.
+- External Langfuse export and direct Kaya Amber integration remain unverified.
 
 Use the [timed demo](../DEMO_SCRIPT.md) to prepare the seven synthetic source
 files, demonstrate the recommendation change in Gradio, and run both assessments
 through the external MCP client.
+
+## Docker runtime verification
+
+Docker Desktop Engine 29.8.0 and Compose v5.5.1 ran Linux x86-64 containers.
+Ports 8000 and 7860 had no existing listeners before the stack started.
+Compose built the shared `procureguard-ai:local` image
+(`sha256:7eb19e1c18c92d733d9da7c2c72ce8bec6ccabbfd4ce41b98760efaf19ff88cc`) and started the isolated
+`procureguard-release` project.
+
+Gradio previously inherited the API health probe on port 8000. Compose now
+uses the standard Gradio entry point and probes its own configuration endpoint
+on port 7860. The image includes the generated evaluation JSON so the reviewer
+can display the recorded regression metrics. Both services run as UID 10001.
+
+| Runtime check | Observed result |
+|---|---|
+| API container health | Healthy before and after recreation |
+| Gradio container health | Healthy before and after recreation |
+| FastAPI `GET /health` | HTTP 200, Gemini disabled |
+| Gradio `GET /` and `GET /config` | HTTP 200 and 200, Assessment and Evaluation tabs present |
+| Bundled deterministic assessment | `docker-release-bundled-01d451f4`, status `escalated`, recommended `SUP-COBALT` for human review in 4341.482 ms |
+| Uploaded-document assessment | `docker-release-upload-01d451f4`, status `ok`, recommended `SYN-SUP-FEN` for human review in 3067.799 ms |
+| Runtime dependency consistency | `pip check` passed inside the API container |
+
+The upload assessment ingested 7 synthetic text documents through
+the upload endpoint and evaluated Fenridge at USD 161.00. Both runs
+reported zero model calls.
+
+Both containers were replaced while retaining `procureguard-release_procureguard_data` and
+`procureguard-release_procureguard_artifacts`. The API retrieved both original run records from SQLite
+after recreation. All 7 uploaded files matched their original SHA-256
+hashes when read from both containers. SQLite `PRAGMA quick_check` returned
+`ok` in both services.
+
+The deterministic verification supplied blank Gemini and Langfuse credentials.
+The image and running containers had no local dotenv file under `/app`.
+The scan found no matching configured credentials or known credential patterns
+in the image configuration, image history, container metadata, inspected HTTP
+responses, or 30 captured service log lines across both starts. The
+inspected logs contained no exception tracebacks or error entries.
+
+The [Docker startup instructions](../README.md#docker-startup) describe how to
+run the stack. The smoke-test project remained running and healthy at the end
+of verification.

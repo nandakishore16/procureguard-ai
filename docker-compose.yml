@@ -31,7 +31,7 @@
     image: procureguard-ai:local
     depends_on:
       - api
-    command: ["python", "-m", "procureguard.ui.app"]
+    command: ["python", "-m", "procureguard.ui"]
     ports:
       - "7860:7860"
     environment:
@@ -49,6 +49,12 @@
     volumes:
       - procureguard_data:/app/data
       - procureguard_artifacts:/app/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/config', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
 
 volumes:
   procureguard_data:

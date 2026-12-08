@@ -29,9 +29,11 @@ one controlled `gemini-3.5-flash-lite` extraction. Its source-validated price fe
 the deterministic bid calculation. The run used 191 input tokens, 584 output
 tokens and an estimated USD 0.001517. [Release verification](docs/release-verification.md)
 
-Docker Compose configuration validation passed. The local Docker client reported that its engine
-pipe was unavailable, so image build and runtime remain unverified. External
-Langfuse export and direct Kaya Amber integration remain unverified.
+Docker Desktop runtime verification passed. The API and Gradio containers
+became healthy, and both deterministic assessment paths passed. The two saved
+runs and all seven uploaded files survived replacement of both containers.
+External Langfuse export and direct Kaya Amber integration remain unverified.
+[Docker release verification](docs/release-verification.md#docker-runtime-verification)
 
 ## Problem statement and solution
 
@@ -158,18 +160,23 @@ Start MCP server (stdio, for MCP clients):
 .\.venv\Scripts\python.exe -m procureguard.mcp_server
 ```
 
-## Docker startup (config provided)
+## Docker startup
 
-Docker Desktop is required. Build/runtime was not executed in this session; commands below are the documented path.
+Start Docker Desktop in Linux container mode and free host ports 8000 and 7860.
+From the repository root, use the example environment file for a deterministic
+run with provider credentials unset in the shell.
 
 ```powershell
-docker compose build
-docker compose up
+docker compose --env-file .env.example up --build --wait
+docker compose --env-file .env.example ps
 # API: http://127.0.0.1:8000/health
 # UI:  http://127.0.0.1:7860
 ```
 
-Notes: credentials are passed via environment variables (not baked into image). SQLite/data/artifacts use mounted volumes.
+Both services use the shared `procureguard-ai:local` image. SQLite runs and
+uploaded files use separate named volumes shared between the two services.
+The image excludes local dotenv files. Optional provider credentials come from
+runtime environment configuration.
 
 ## MCP tool descriptions and client configuration
 
@@ -247,7 +254,6 @@ Unavailable provider usage remains null. Estimated cost uses the configured rate
 
 - Langfuse external dashboard/export not verified (integration code is config-gated; local telemetry is the verified fallback).
 - Langfuse dashboard export not externally verified (SDK/config path implemented; local fallback works).
-- Docker image build/runtime not verified (Docker installed; compose/Dockerfile provided).
 - Gradio UI is a functional reviewer console, not a production auth/multi-user deployment.
 - Evaluation scenarios are deterministic sanity/regression checks, not statistical real-world accuracy benchmarks.
 
