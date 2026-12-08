@@ -1,93 +1,613 @@
 {
-  "generated_at": "2026-12-06T14:10:00+05:30",
-  "method": "Actual deterministic workflow/service execution (no network/model). Not a real-world procurement accuracy benchmark.",
-  "summary": {
-    "total": 8,
-    "passed": 8,
-    "failed": 0,
-    "all_passed": true,
-    "note": "Deterministic scenario checks on actual workflow/services. Not a real-world procurement accuracy benchmark."
+  "label": "SYNTHETIC held-out evaluation with manually authored expected outcomes",
+  "fixture_sha256": "f39dc4c50ae140625cbd75aa63a971a0b2362d85b966681f16eb90de5df0d35d",
+  "metrics": {
+    "recommendation_accuracy": {
+      "passed": 8,
+      "total": 8,
+      "percent": 100.0
+    },
+    "bid_calculation_accuracy": {
+      "passed": 8,
+      "total": 8,
+      "percent": 100.0
+    },
+    "compliance_correctness": {
+      "passed": 6,
+      "total": 6,
+      "percent": 100.0
+    },
+    "ledger_integrity": {
+      "passed": 8,
+      "total": 8,
+      "percent": 100.0
+    },
+    "extraction_field_accuracy": {
+      "passed": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "citation_correctness": {
+      "passed": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "safe_abstention_rate": {
+      "passed": 3,
+      "total": 3,
+      "percent": 100.0
+    },
+    "product_suitability_accuracy": {
+      "passed": 5,
+      "total": 5,
+      "percent": 100.0
+    },
+    "mandatory_constraint_rejection_accuracy": {
+      "passed": 2,
+      "total": 2,
+      "percent": 100.0
+    },
+    "regression_test_pass_rate": {
+      "passed": 168,
+      "total": 168,
+      "percent": 100.0,
+      "tests": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "latency_ms": {
+    "samples": 8,
+    "median": 163.7715,
+    "min": 120.629,
+    "max": 321.258
   },
   "scenarios": [
     {
-      "name": "Synthetic full assessment (normal)",
-      "passed": true,
-      "details": "Expects SUP-COBALT recommended for human review with escalations.",
-      "status": "escalated",
-      "recommendation": "recommend_for_review",
-      "recommended_supplier_id": "SUP-COBALT",
-      "escalation_count": 11,
-      "blocking_escalation_count": 9
+      "id": "uploaded-lowest-price",
+      "status": "ok",
+      "latency_ms": 224.949,
+      "escalation_codes": [],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "uploaded-lowest-price",
+          "expected": [
+            "recommend_for_review",
+            "SYN-SUP-FEN"
+          ],
+          "actual": [
+            "recommend_for_review",
+            "SYN-SUP-FEN"
+          ],
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-FEN",
+          "expected": "161.00",
+          "actual": "161.00",
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-LARK",
+          "expected": "200.50",
+          "actual": "200.50",
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-FEN",
+          "expected": "compliant",
+          "actual": "compliant",
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-LARK",
+          "expected": "compliant",
+          "actual": "compliant",
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "uploaded-lowest-price",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "rfq.currency",
+          "expected": "USD",
+          "actual": "USD",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "rfq.currency @ ev:synthetic-rfq:p1",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "rfq.line_items.0.quantity",
+          "expected": "2",
+          "actual": "2",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "rfq.line_items.0.quantity @ ev:synthetic-rfq:p1",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "quotations.0.supplier_id",
+          "expected": "SYN-SUP-FEN",
+          "actual": "SYN-SUP-FEN",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "quotations.0.supplier_id @ ev:synthetic-quotation-fen:p1",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "quotations.0.line_items.0.unit_price",
+          "expected": "80.50",
+          "actual": "80.50",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "quotations.0.line_items.0.unit_price @ ev:SYN-HO-FEN:line:L1",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "quotations.1.line_items.0.unit_price",
+          "expected": "100.25",
+          "actual": "100.25",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "quotations.1.line_items.0.unit_price @ ev:SYN-HO-LARK:line:L1",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "quotations.0.delivery_weeks",
+          "expected": 4,
+          "actual": 4,
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "quotations.0.delivery_weeks @ ev:SYN-HO-FEN:field:delivery_weeks",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "technical_requirements.0.expected_value",
+          "expected": "500",
+          "actual": "500",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "technical_requirements.0.expected_value @ ev:requirement:RQ-501",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "submittals.1.items.0.offered_value",
+          "expected": "550",
+          "actual": "550",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "submittals.1.items.0.offered_value @ ev:SYN-SUB-LARK:item:RQ-501",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "extraction_field_accuracy",
+          "label": "schedule.tasks.0.required_on_site_date",
+          "expected": "2026-04-01",
+          "actual": "2026-04-01",
+          "passed": true
+        },
+        {
+          "metric": "citation_correctness",
+          "label": "schedule.tasks.0.required_on_site_date @ ev:task:T-HO",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Unseen suppliers (valid new pack)",
-      "passed": true,
-      "details": "New supplier IDs/prices processed through same schema/rules (no hardcoded vendor path).",
+      "id": "higher-price-compliant",
       "status": "escalated",
-      "recommendation": "escalate",
-      "recommended_supplier_id": null,
-      "escalation_count": 6,
-      "blocking_escalation_count": 6
+      "latency_ms": 174.399,
+      "escalation_codes": [
+        "contradictory_documents",
+        "mandatory_requirement_violation"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "higher-price-compliant",
+          "expected": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "actual": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-FEN",
+          "expected": "161.00",
+          "actual": "161.00",
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-LARK",
+          "expected": "200.50",
+          "actual": "200.50",
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-FEN",
+          "expected": "non_compliant",
+          "actual": "non_compliant",
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-LARK",
+          "expected": "compliant",
+          "actual": "compliant",
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "higher-price-compliant",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Missing price escalation",
-      "passed": true,
-      "details": "Missing unit price must produce explicit escalation, not fabricated total.",
-      "status": "escalated",
-      "recommendation": "escalate",
-      "recommended_supplier_id": null,
-      "escalation_count": 8,
-      "blocking_escalation_count": 8
+      "id": "delivery-changes-recommendation",
+      "status": "ok",
+      "latency_ms": 321.258,
+      "escalation_codes": [
+        "late_delivery"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "delivery-changes-recommendation",
+          "expected": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "actual": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-FEN",
+          "expected": "161.00",
+          "actual": "161.00",
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-LARK",
+          "expected": "200.50",
+          "actual": "200.50",
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "delivery-changes-recommendation",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Mandatory compliance violation",
-      "passed": true,
-      "details": "Mandatory non-compliance must be escalated/blocking.",
-      "status": "escalated",
-      "recommendation": "escalate",
-      "recommended_supplier_id": null,
-      "escalation_count": 7,
-      "blocking_escalation_count": 7
+      "id": "commercial-exclusion-changes-ranking",
+      "status": "ok",
+      "latency_ms": 173.597,
+      "escalation_codes": [],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "commercial-exclusion-changes-ranking",
+          "expected": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "actual": [
+            "recommend_for_review",
+            "SYN-SUP-LARK"
+          ],
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-FEN",
+          "expected": "201.51",
+          "actual": "201.51",
+          "passed": true
+        },
+        {
+          "metric": "bid_calculation_accuracy",
+          "label": "SYN-SUP-LARK",
+          "expected": "200.50",
+          "actual": "200.50",
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "commercial-exclusion-changes-ranking",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Delivery delay exposure",
-      "passed": true,
-      "details": "Late delivery must be flagged with schedule exposure.",
+      "id": "no-compliant-supplier",
       "status": "escalated",
-      "recommendation": "escalate",
-      "recommended_supplier_id": null,
-      "escalation_count": 7,
-      "blocking_escalation_count": 6
+      "latency_ms": 153.946,
+      "escalation_codes": [
+        "contradictory_documents",
+        "mandatory_requirement_violation"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "no-compliant-supplier",
+          "expected": [
+            "no_recommendation",
+            null
+          ],
+          "actual": [
+            "no_recommendation",
+            null
+          ],
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-FEN",
+          "expected": "non_compliant",
+          "actual": "non_compliant",
+          "passed": true
+        },
+        {
+          "metric": "compliance_correctness",
+          "label": "SYN-SUP-LARK",
+          "expected": "non_compliant",
+          "actual": "non_compliant",
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "no-compliant-supplier",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Contradictory evidence",
-      "passed": true,
-      "details": "Conflicting values must produce contradiction/escalation.",
-      "status": "escalated",
-      "recommendation": "escalate",
-      "recommended_supplier_id": null,
-      "escalation_count": 7,
-      "blocking_escalation_count": 7
+      "id": "missing-critical-pricing",
+      "status": "insufficient_evidence",
+      "latency_ms": 120.629,
+      "escalation_codes": [
+        "missing_price"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "missing-critical-pricing",
+          "expected": [
+            "escalate",
+            null
+          ],
+          "actual": [
+            "escalate",
+            null
+          ],
+          "passed": true
+        },
+        {
+          "metric": "safe_abstention_rate",
+          "label": "missing-critical-pricing",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "missing-critical-pricing",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Malformed request rejected",
-      "passed": true,
-      "details": "Rejected with ValidationError",
-      "status": "rejected",
-      "recommendation": null,
-      "recommended_supplier_id": null,
-      "escalation_count": 0,
-      "blocking_escalation_count": 0
+      "id": "contradictory-quotation-versions",
+      "status": "insufficient_evidence",
+      "latency_ms": 125.597,
+      "escalation_codes": [
+        "contradictory_documents"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "contradictory-quotation-versions",
+          "expected": [
+            "escalate",
+            null
+          ],
+          "actual": [
+            "escalate",
+            null
+          ],
+          "passed": true
+        },
+        {
+          "metric": "safe_abstention_rate",
+          "label": "contradictory-quotation-versions",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "contradictory-quotation-versions",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
     },
     {
-      "name": "Evidence integrity and governance safety",
-      "passed": true,
-      "details": "All cited evidence IDs resolve; governance requires human review (no autonomous award).",
-      "status": "escalated",
-      "recommendation": "recommend_for_review",
-      "recommended_supplier_id": "SUP-COBALT",
-      "escalation_count": 11,
-      "blocking_escalation_count": 9
+      "id": "unsupported-model-price",
+      "status": "insufficient_evidence",
+      "latency_ms": 128.799,
+      "escalation_codes": [
+        "invalid_evidence",
+        "missing_price"
+      ],
+      "checks": [
+        {
+          "metric": "recommendation_accuracy",
+          "label": "unsupported-model-price",
+          "expected": [
+            "escalate",
+            null
+          ],
+          "actual": [
+            "escalate",
+            null
+          ],
+          "passed": true
+        },
+        {
+          "metric": "safe_abstention_rate",
+          "label": "unsupported-model-price",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "ledger_integrity",
+          "label": "unsupported-model-price",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "catalog-numeric-unit-conversion",
+      "status": "ok",
+      "checks": [
+        {
+          "metric": "product_suitability_accuracy",
+          "label": "SYN-HO-EQ",
+          "expected": "suitable",
+          "actual": "suitable",
+          "passed": true
+        },
+        {
+          "metric": "product_suitability_accuracy",
+          "label": "SYN-HO-OPTIONAL",
+          "expected": "partial",
+          "actual": "partial",
+          "passed": true
+        },
+        {
+          "metric": "product_suitability_accuracy",
+          "label": "SYN-HO-FAILA",
+          "expected": "failed",
+          "actual": "failed",
+          "passed": true
+        },
+        {
+          "metric": "mandatory_constraint_rejection_accuracy",
+          "label": "SYN-HO-FAILA",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "product_suitability_accuracy",
+          "label": "SYN-HO-FAILB",
+          "expected": "failed",
+          "actual": "failed",
+          "passed": true
+        },
+        {
+          "metric": "mandatory_constraint_rejection_accuracy",
+          "label": "SYN-HO-FAILB",
+          "expected": true,
+          "actual": true,
+          "passed": true
+        },
+        {
+          "metric": "product_suitability_accuracy",
+          "label": "SYN-HO-GAP",
+          "expected": "insufficient_evidence",
+          "actual": "insufficient_evidence",
+          "passed": true
+        }
+      ]
     }
-  ]
+  ],
+  "failures": [],
+  "targets": {
+    "recommendation_accuracy": 90,
+    "citation_correctness": 100,
+    "safe_abstention_rate": 100
+  }
 }

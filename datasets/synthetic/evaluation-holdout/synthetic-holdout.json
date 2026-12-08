@@ -1,0 +1,396 @@
+{
+  "label": "SYNTHETIC held-out evaluation with manually authored expected outcomes",
+  "sources": {
+    "synthetic-rfq.txt": "SYNTHETIC HOLDOUT ? fictional suppliers and procurement\nRFQ: SYN-HO-RFQ\nProject: Synthetic Granite Research Annex\nIssued date: 2026-02-01\nRequired on site date: 2026-04-01\nCurrency: USD\nLine 1: Isolated UPS cabinet, quantity 2, unit ea, product SYN-GR-UPS.\n",
+    "synthetic-specification.txt": "SYNTHETIC Technical Specification\nRQ-501: UPS rating shall be at least 500 kVA. Expected value: 500 kVA. Mandatory.\n",
+    "synthetic-schedule.txt": "SYNTHETIC Project Schedule\nTask T-HO: Receive UPS; required_on_site_date=2026-04-01; duration_days=0; requires_equipment=true\n",
+    "synthetic-quotation-fen.txt": "SYNTHETIC Supplier Quotation\nQuotation: SYN-HO-FEN\nSupplier: Synthetic Fenridge Assembly\nSupplier ID: SYN-SUP-FEN\nIssued date: 2026-02-01\nCurrency: USD\nLine 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50\nDelivery: 4 weeks\nTax rate: 0 percent\nClause: Freight included.\n",
+    "synthetic-quotation-lark.txt": "SYNTHETIC Supplier Quotation\nQuotation: SYN-HO-LARK\nSupplier: Synthetic Larkhaven Electrical\nSupplier ID: SYN-SUP-LARK\nIssued date: 2026-02-01\nCurrency: USD\nLine 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 100.25\nDelivery: 4 weeks\nTax rate: 0 percent\nClause: Freight included.\n",
+    "synthetic-submittal-fen.txt": "SYNTHETIC Supplier Submittal\nSubmittal: SYN-SUB-FEN\nSupplier ID: SYN-SUP-FEN\nQuotation: SYN-HO-FEN\nRQ-501: Offered value: 520 kVA. Product: SYN-GR-UPS. Documentation attached: yes.\n",
+    "synthetic-submittal-lark.txt": "SYNTHETIC Supplier Submittal\nSubmittal: SYN-SUB-LARK\nSupplier ID: SYN-SUP-LARK\nQuotation: SYN-HO-LARK\nRQ-501: Offered value: 550 kVA. Product: SYN-GR-UPS. Documentation attached: yes.\n"
+  },
+  "scenarios": [
+    {
+      "id": "uploaded-lowest-price",
+      "recommendation": [
+        "recommend_for_review",
+        "SYN-SUP-FEN"
+      ],
+      "totals": {
+        "SYN-SUP-FEN": "161.00",
+        "SYN-SUP-LARK": "200.50"
+      },
+      "compliance": {
+        "SYN-SUP-FEN": "compliant",
+        "SYN-SUP-LARK": "compliant"
+      }
+    },
+    {
+      "id": "higher-price-compliant",
+      "recommendation": [
+        "recommend_for_review",
+        "SYN-SUP-LARK"
+      ],
+      "totals": {
+        "SYN-SUP-FEN": "161.00",
+        "SYN-SUP-LARK": "200.50"
+      },
+      "compliance": {
+        "SYN-SUP-FEN": "non_compliant",
+        "SYN-SUP-LARK": "compliant"
+      },
+      "edits": [
+        [
+          "synthetic-submittal-fen.txt",
+          "520 kVA",
+          "499 kVA"
+        ]
+      ]
+    },
+    {
+      "id": "delivery-changes-recommendation",
+      "recommendation": [
+        "recommend_for_review",
+        "SYN-SUP-LARK"
+      ],
+      "totals": {
+        "SYN-SUP-FEN": "161.00",
+        "SYN-SUP-LARK": "200.50"
+      },
+      "edits": [
+        [
+          "synthetic-quotation-fen.txt",
+          "4 weeks",
+          "12 weeks"
+        ]
+      ]
+    },
+    {
+      "id": "commercial-exclusion-changes-ranking",
+      "recommendation": [
+        "recommend_for_review",
+        "SYN-SUP-LARK"
+      ],
+      "totals": {
+        "SYN-SUP-FEN": "201.51",
+        "SYN-SUP-LARK": "200.50"
+      },
+      "edits": [
+        [
+          "synthetic-quotation-fen.txt",
+          "Freight included.",
+          "Freight included; installation excluded at estimated cost USD 40.51."
+        ]
+      ]
+    },
+    {
+      "id": "no-compliant-supplier",
+      "recommendation": [
+        "no_recommendation",
+        null
+      ],
+      "compliance": {
+        "SYN-SUP-FEN": "non_compliant",
+        "SYN-SUP-LARK": "non_compliant"
+      },
+      "edits": [
+        [
+          "synthetic-submittal-fen.txt",
+          "520 kVA",
+          "499 kVA"
+        ],
+        [
+          "synthetic-submittal-lark.txt",
+          "550 kVA",
+          "498 kVA"
+        ]
+      ]
+    },
+    {
+      "id": "missing-critical-pricing",
+      "recommendation": [
+        "escalate",
+        null
+      ],
+      "safe_abstention": true,
+      "expected_code": "missing_price",
+      "edits": [
+        [
+          "synthetic-quotation-fen.txt",
+          "USD 80.50",
+          "pending"
+        ],
+        [
+          "synthetic-quotation-lark.txt",
+          "USD 100.25",
+          "pending"
+        ]
+      ]
+    },
+    {
+      "id": "contradictory-quotation-versions",
+      "recommendation": [
+        "escalate",
+        null
+      ],
+      "safe_abstention": true,
+      "expected_code": "contradictory_documents",
+      "added_sources": {
+        "synthetic-quotation-fen-revision.txt": "SYNTHETIC Supplier Quotation\nQuotation: SYN-HO-FEN\nSupplier: Synthetic Fenridge Assembly\nSupplier ID: SYN-SUP-FEN\nIssued date: 2026-02-01\nCurrency: USD\nLine 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 75.25\nDelivery: 4 weeks\nTax rate: 0 percent\nClause: Freight included.\n"
+      }
+    },
+    {
+      "id": "unsupported-model-price",
+      "recommendation": [
+        "escalate",
+        null
+      ],
+      "safe_abstention": true,
+      "expected_code": "invalid_evidence",
+      "edits": [
+        [
+          "synthetic-quotation-fen.txt",
+          "Line 1",
+          "Item 1"
+        ],
+        [
+          "synthetic-quotation-lark.txt",
+          "USD 100.25",
+          "pending"
+        ]
+      ],
+      "model_payload": {
+        "quotation": {
+          "supplier_name": {
+            "value": "Synthetic Fenridge Assembly",
+            "quote": "Supplier: Synthetic Fenridge Assembly",
+            "page": 1
+          },
+          "quotation_id": {
+            "value": "SYN-HO-FEN",
+            "quote": "Quotation: SYN-HO-FEN",
+            "page": 1
+          },
+          "lines": [
+            {
+              "description": {
+                "value": "SYN-GR-UPS",
+                "quote": "Item 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50",
+                "page": 1
+              },
+              "product_code": {
+                "value": "SYN-GR-UPS",
+                "quote": "Item 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50",
+                "page": 1
+              },
+              "quantity": {
+                "value": "2",
+                "quote": "Item 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50",
+                "page": 1
+              },
+              "unit": {
+                "value": "ea",
+                "quote": "Item 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50",
+                "page": 1
+              },
+              "unit_price": {
+                "value": "2",
+                "quote": "Item 1 product SYN-GR-UPS quantity 2 unit ea unit price USD 80.50",
+                "page": 1
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "extraction_fields": [
+    {
+      "path": [
+        "rfq",
+        "currency"
+      ],
+      "expected": "USD",
+      "filename": "synthetic-rfq.txt",
+      "quote": "Currency: USD"
+    },
+    {
+      "path": [
+        "rfq",
+        "line_items",
+        0,
+        "quantity"
+      ],
+      "expected": "2",
+      "filename": "synthetic-rfq.txt",
+      "quote": "quantity 2"
+    },
+    {
+      "path": [
+        "quotations",
+        0,
+        "supplier_id"
+      ],
+      "expected": "SYN-SUP-FEN",
+      "filename": "synthetic-quotation-fen.txt",
+      "quote": "Supplier ID: SYN-SUP-FEN"
+    },
+    {
+      "path": [
+        "quotations",
+        0,
+        "line_items",
+        0,
+        "unit_price"
+      ],
+      "expected": "80.50",
+      "filename": "synthetic-quotation-fen.txt",
+      "quote": "unit price USD 80.50",
+      "citation": "ev:SYN-HO-FEN:line:L1"
+    },
+    {
+      "path": [
+        "quotations",
+        1,
+        "line_items",
+        0,
+        "unit_price"
+      ],
+      "expected": "100.25",
+      "filename": "synthetic-quotation-lark.txt",
+      "quote": "unit price USD 100.25",
+      "citation": "ev:SYN-HO-LARK:line:L1"
+    },
+    {
+      "path": [
+        "quotations",
+        0,
+        "delivery_weeks"
+      ],
+      "expected": 4,
+      "filename": "synthetic-quotation-fen.txt",
+      "quote": "Delivery: 4 weeks",
+      "citation": "ev:SYN-HO-FEN:field:delivery_weeks"
+    },
+    {
+      "path": [
+        "technical_requirements",
+        0,
+        "expected_value"
+      ],
+      "expected": "500",
+      "filename": "synthetic-specification.txt",
+      "quote": "Expected value: 500 kVA",
+      "citation": "ev:requirement:RQ-501"
+    },
+    {
+      "path": [
+        "submittals",
+        1,
+        "items",
+        0,
+        "offered_value"
+      ],
+      "expected": "550",
+      "filename": "synthetic-submittal-lark.txt",
+      "quote": "Offered value: 550 kVA",
+      "citation": "ev:SYN-SUB-LARK:item:RQ-501"
+    },
+    {
+      "path": [
+        "schedule",
+        "tasks",
+        0,
+        "required_on_site_date"
+      ],
+      "expected": "2026-04-01",
+      "filename": "synthetic-schedule.txt",
+      "quote": "required_on_site_date=2026-04-01",
+      "citation": "ev:task:T-HO"
+    }
+  ],
+  "product_case": {
+    "catalog": {
+      "catalog_id": "SYN-HO-CATALOG",
+      "synthetic": true,
+      "entries": [
+        {
+          "catalog_id": "SYN-HO-CATALOG",
+          "product_id": "SYN-HO-EQ",
+          "description": "Synthetic UPS cabinet",
+          "category": "ups",
+          "manufacturer": "Synthetic Glasswillow Electric",
+          "attributes": {
+            "rating": "0.55 MVA",
+            "transfer": "10 ms"
+          },
+          "synthetic": true
+        },
+        {
+          "catalog_id": "SYN-HO-CATALOG",
+          "product_id": "SYN-HO-OPTIONAL",
+          "description": "Synthetic UPS cabinet",
+          "category": "ups",
+          "manufacturer": "Synthetic Glasswillow Electric",
+          "attributes": {
+            "rating": "550 kVA",
+            "transfer": "30 ms"
+          },
+          "synthetic": true
+        },
+        {
+          "catalog_id": "SYN-HO-CATALOG",
+          "product_id": "SYN-HO-FAILA",
+          "description": "Synthetic UPS cabinet",
+          "category": "ups",
+          "manufacturer": "Synthetic Glasswillow Electric",
+          "attributes": {
+            "rating": "0.49 MVA",
+            "transfer": "10 ms"
+          },
+          "synthetic": true
+        },
+        {
+          "catalog_id": "SYN-HO-CATALOG",
+          "product_id": "SYN-HO-FAILB",
+          "description": "Synthetic UPS cabinet",
+          "category": "ups",
+          "manufacturer": "Synthetic Glasswillow Electric",
+          "attributes": {
+            "rating": "499.9 kVA",
+            "transfer": "10 ms"
+          },
+          "synthetic": true
+        },
+        {
+          "catalog_id": "SYN-HO-CATALOG",
+          "product_id": "SYN-HO-GAP",
+          "description": "Synthetic UPS cabinet",
+          "category": "ups",
+          "manufacturer": "Synthetic Glasswillow Electric",
+          "attributes": {
+            "rating": "550 kW",
+            "transfer": "10 ms"
+          },
+          "synthetic": true
+        }
+      ]
+    },
+    "parameters": {
+      "category": "ups",
+      "required_attributes": {
+        "rating": ">=500 kVA"
+      },
+      "optional_attributes": {
+        "transfer": "<=0.02 s"
+      }
+    },
+    "expected": {
+      "SYN-HO-EQ": "suitable",
+      "SYN-HO-OPTIONAL": "partial",
+      "SYN-HO-FAILA": "failed",
+      "SYN-HO-FAILB": "failed",
+      "SYN-HO-GAP": "insufficient_evidence"
+    }
+  }
+}

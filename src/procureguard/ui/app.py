@@ -13,13 +13,13 @@ from procureguard.config import Settings, get_settings
 from procureguard.persistence.repository import SqliteProcurementRepository
 from procureguard.schemas.procurement import ProcurementPackInput
 from procureguard.services.dataset import list_synthetic_datasets, load_dataset_pack
+from procureguard.services.evaluation import run_heldout_evaluation
 from procureguard.services.evidence import normalize_pack
 from procureguard.services.ingestion import ingest_file
 from procureguard.services.invocation import new_run_id
 from procureguard.services.pack_builder import build_pack_from_documents
 from procureguard.services.uploads import save_upload_bytes
 from procureguard.services.workflow import run_workflow
-from procureguard.ui.evaluation import run_evaluation_suite
 
 SYNTHETIC_NOTICE = "SYNTHETIC/DEMO DATA: This bundled dataset is fictional and labeled synthetic. Not real supplier or project data."
 USER_NOTICE = "USER-SUPPLIED DATA: This content was provided by the user. Read-only decision support only; not a procurement transaction."
@@ -654,9 +654,21 @@ def _load_run_details(run_id: str, settings: Settings | None = None) -> tuple[st
 
 
 def _run_evaluation(settings: Settings | None = None) -> tuple[str, pd.DataFrame]:
-    report = run_evaluation_suite()
-    rows = report["scenarios"]
-    return json.dumps(report["summary"], indent=2), _df(rows)
+    report = run_heldout_evaluation(settings.datasets_dir if settings else None)
+    rows = [
+        {"scenario": scenario["id"], **check}
+        for scenario in report["scenarios"]
+        for check in scenario["checks"]
+    ]
+    summary = {name: report[name] for name in ("metrics", "targets", "failures", "latency_ms")}
+    saved_report = Path("docs/evaluation-report.json")
+    if saved_report.is_file():
+        stored = json.loads(saved_report.read_text(encoding="utf-8"))
+        if stored.get("fixture_sha256") == report["fixture_sha256"]:
+            summary["regression_test_pass_rate"] = stored["metrics"].get(
+                "regression_test_pass_rate"
+            )
+    return json.dumps(summary, indent=2), _df(rows)
 
 
 def build_demo(settings: Settings | None = None) -> gr.Blocks:

@@ -24,6 +24,7 @@ from procureguard.schemas.common import (
     utc_now,
 )
 from procureguard.schemas.evidence import EvidenceRecord
+from procureguard.schemas.telemetry import Telemetry
 
 
 class DocumentTable(StrictModel):
@@ -288,3 +289,4 @@ class ProcurementPack(ProcurementPackInput):
     """A complete procurement pack with a normalized evidence ledger."""
 
     evidence: list[EvidenceRecord] = Field(default_factory=list)
+    extraction_telemetry: Telemetry | None = Field(default=None, exclude=True)

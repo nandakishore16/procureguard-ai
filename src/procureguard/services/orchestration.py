@@ -378,9 +378,8 @@ def build_procurement_graph(
             status = _worst_status([result.status for result in results])
 
         telemetry = _aggregate_telemetry(results, started_at, completed_at)
-        extraction_telemetry = pack.metadata.get("extraction_telemetry")
-        if pack.metadata.get("source_mode") == "uploaded_documents" and extraction_telemetry:
-            extraction = Telemetry.model_validate(extraction_telemetry)
+        extraction = pack.extraction_telemetry
+        if extraction is not None:
             telemetry = extraction.model_copy(
                 update={"latency_ms": round(telemetry.latency_ms + extraction.latency_ms, 3)}
             )

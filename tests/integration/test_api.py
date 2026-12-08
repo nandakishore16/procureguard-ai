@@ -333,3 +333,22 @@ def test_explicit_empty_document_assessment_cannot_use_dataset(tmp_path) -> None
     assert result["status"] == "insufficient_evidence"
     assert result["payload"]["governance"]["recommended_supplier_id"] is None
     assert result["payload"]["input_issues"]
+
+
+def test_custom_metadata_cannot_supply_extraction_telemetry(tmp_path) -> None:
+    pack = {
+        "pack_id": "synthetic-client-metadata",
+        "title": "Synthetic client metadata",
+        "synthetic": True,
+        "metadata": {
+            "source_mode": "uploaded_documents",
+            "extraction_telemetry": {"model_calls": 9},
+        },
+    }
+    with _client(tmp_path) as client:
+        response = client.post("/api/v1/assessment", json={"pack": pack})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "insufficient_evidence"
+    assert result["telemetry"]["model_calls"] == 0

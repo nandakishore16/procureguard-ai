@@ -1235,6 +1235,16 @@ def _quotation_from_text(state: _State, document: ProcurementDocument) -> bool:
     entity_id = quotation_id or supplier_name
     page_number = document.pages[0].page_number if document.pages else 1
     evidence_id = page_evidence_id(document.document_id, page_number)
+    headers = {
+        "supplier_id": r"Supplier ID",
+        "supplier_name": r"Supplier(?: name)?",
+        "currency": r"Currency",
+        "issued_date": r"Issued date",
+        "valid_until": r"Valid until",
+        "delivery_weeks": r"Delivery",
+        "tax_rate": r"(?:Tax|VAT)(?: rate)?",
+        "freight_cost": r"Freight(?: cost)?",
+    }
     for field_name in (
         "supplier_id",
         "supplier_name",
@@ -1248,6 +1258,13 @@ def _quotation_from_text(state: _State, document: ProcurementDocument) -> bool:
         "freight_included",
     ):
         if quotation.get(field_name):
+            label = headers.get(field_name)
+            match = re.search(
+                rf"(?im)^[ \t]*{label}:[ \t]*[^\n]+$"
+                if label
+                else rf"(?i)\b{field_name.replace('_', ' ')}\b",
+                text,
+            )
             _record_value(
                 state,
                 entity_type="quotation",
@@ -1257,6 +1274,7 @@ def _quotation_from_text(state: _State, document: ProcurementDocument) -> bool:
                 document=document,
                 page=page_number,
                 evidence_id=evidence_id,
+                quote=match.group(0).strip() if match else None,
             )
 
     line_matches = list(re.finditer(r"(?im)^\s*Line\s+(\d+)\s*[:\-]?\s*(.*)$", text))
@@ -1655,7 +1673,7 @@ def _validate_model_field(
     source_quote = field_value.quote
     if label.endswith(".unit_price"):
         price_source = re.search(
-            r"(?i)(?:unit price|price per [a-z]+|priced at|at)\s*[:=]?\s*"
+            r"(?i)(?:unit price|price per [a-z]+|priced at)\s*[:=]?\s*"
             r"(?:[A-Z]{3}\s*|[$??]\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)",
             source_quote,
         )
@@ -2211,7 +2229,10 @@ def _reconcile_and_build(
                 severity=Severity.CRITICAL,
                 blocking=True,
                 field_name="rfq",
-                missing=[str(exc.errors(include_url=False)[0])],
+                missing=[
+                    ".".join(map(str, exc.errors(include_url=False)[0]["loc"]))
+                    or "valid RFQ fields"
+                ],
             )
 
     quotations: list[SupplierQuotation] = []
@@ -2656,7 +2677,7 @@ def build_pack_from_documents(
                 if state.model_failed
                 else ValidationOutcome.PASSED,
             )
-            pack.metadata["extraction_telemetry"] = telemetry.model_dump(mode="json")
+            pack.extraction_telemetry = telemetry
         return PackBuildResult(
             status="ok" if summary["status"] == "ok" else "insufficient_evidence",
             pack=pack,
