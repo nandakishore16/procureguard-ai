@@ -50,7 +50,7 @@ def _subject_matches_key(subject: str | None, key: str) -> bool:
     return subject == key or subject.startswith(f"{key}:")
 
 
-def _subject_owner(
+def subject_owner(
     subject: str | None,
     supplier_ids: set[str],
     quotation_owners: dict[str, str],
@@ -240,9 +240,7 @@ def review_governance(
             continue
         if delivery.late and on_time_exists:
             continue
-        if _supplier_escalations(
-            escalations, evaluation.supplier_id, evaluation.quotation_id
-        ):
+        if _supplier_escalations(escalations, evaluation.supplier_id, evaluation.quotation_id):
             continue
         candidates.append(evaluation)
 
@@ -315,7 +313,7 @@ def review_governance(
     assessment_wide_blocking = [
         escalation
         for escalation in blocking
-        if _subject_owner(escalation.subject_id, supplier_ids, quotation_owners) is None
+        if subject_owner(escalation.subject_id, supplier_ids, quotation_owners) is None
     ]
     recommendation: RecommendationStatus
     recommended_supplier: str | None = None

@@ -161,11 +161,14 @@ def run_ui_assessment(
     product_category: str,
     max_price: str,
     settings: Settings | None = None,
+    *,
+    required_attributes: str = "",
+    optional_attributes: str = "",
 ) -> dict[str, Any]:
     s, repo = _settings_repo(settings)
     run_id = new_run_id()
     params: dict[str, Any] = {"use_model": bool(use_model)}
-    if include_product_discovery and (product_category or "").strip():
+    if include_product_discovery:
         params["include_product_discovery"] = True
         params["category"] = product_category.strip()
         if (max_price or "").strip():
@@ -174,6 +177,13 @@ def run_ui_assessment(
     evidence_map: dict[str, dict[str, Any]] = {}
     source_notice = SYNTHETIC_NOTICE
     try:
+        if include_product_discovery:
+            for name, raw in (
+                ("required_attributes", required_attributes),
+                ("optional_attributes", optional_attributes),
+            ):
+                if (raw or "").strip():
+                    params[name] = _safe_json_loads(raw)
         if (custom_json or "").strip():
             raw = _safe_json_loads(custom_json)
             pack = normalize_pack(ProcurementPackInput.model_validate(raw))
@@ -450,7 +460,7 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
     disc_rows = []
     if disc:
         query_category = (disc.get("query") or {}).get("category")
-        for m in disc.get("matches", []):
+        for m in disc.get("assessments") or disc.get("matches", []):
             attrs = m.get("attributes") or {}
             # Map to actual ProductAlternative schema fields; do not fabricate missing values.
             name = m.get("description") or m.get("name") or m.get("manufacturer")
@@ -468,6 +478,12 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
                     "currency": _display(m.get("currency")),
                     "lead_time_days": _display(lead_time),
                     "match_score": _display(score),
+                    "suitability": m.get("suitability"),
+                    "constraints": "\n".join(
+                        f"{item['attribute']} {item['criterion']} ? {item['status']}"
+                        for item in m.get("constraints", [])
+                    ),
+                    "evidence_ids": ", ".join(m.get("evidence_ids", [])),
                     "synthetic": m.get("synthetic"),
                 }
             )
@@ -500,6 +516,9 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
         }
         for f in result.findings
     ]
+    mitigation_by_escalation = {
+        item["escalation_id"]: item for item in result.payload.get("mitigations", [])
+    }
     esc_rows = [
         {
             "escalation_id": e.escalation_id,
@@ -508,6 +527,9 @@ def _render(out: dict[str, Any]) -> tuple[Any, ...]:
             "blocking": e.blocking,
             "subject": e.subject_id,
             "owner": e.suggested_owner,
+            "supplier_id": mitigation_by_escalation.get(e.escalation_id, {}).get("supplier_id"),
+            "finding_id": mitigation_by_escalation.get(e.escalation_id, {}).get("finding_id"),
+            "corrective_action": mitigation_by_escalation.get(e.escalation_id, {}).get("action"),
             "message": e.message,
             "missing_evidence": "; ".join(e.missing_evidence),
             "evidence_ids": ", ".join(e.evidence_ids),
@@ -656,7 +678,7 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                 gr.Markdown(
                     "### Run procurement assessment\n"
                     "- **Synthetic dataset:** labeled demo pack bundled in the repo (safe to run).\n"
-                    "- **Custom procurement pack JSON:** provide a full, schema-valid procurement pack (RFQ/quotations/requirements/schedule as needed). This is the supported way to run a complete custom assessment.\n"
+                    "- **Custom procurement pack JSON:** provide a full, schema-valid procurement pack (RFQ/quotations/requirements/schedule as needed). Use this for an already structured case.\n"
                     "- **Document upload (supported path):** upload a procurement pack as PDF/CSV/XLSX/JSON/text. RFQ lines, prices, requirements, submittals, schedule tasks, and catalog entries are extracted with page/table/row evidence and reconciled into a validated pack. Missing or contradictory facts escalate instead of being invented.\n"
                     f"- **Gemini-assisted mode:** {gemini_status}. No credentials are shown."
                 )
@@ -665,7 +687,7 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                         choices=choices, value=default_ds, label="Synthetic dataset"
                     )
                     use_model = gr.Checkbox(
-                        label="Use Gemini-assisted Document Intelligence (config-gated)",
+                        label="Use Gemini-assisted extraction (config-gated)",
                         value=False,
                     )
                     include_pd = gr.Checkbox(label="Include product discovery", value=False)
@@ -674,6 +696,13 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                         label="Product discovery category (optional)", placeholder="ups"
                     )
                     pd_max = gr.Textbox(label="Max price (optional)", placeholder="45000")
+                with gr.Row():
+                    pd_required = gr.Textbox(
+                        label="Mandatory attributes (JSON)", placeholder='{"rating_kva": ">=500"}'
+                    )
+                    pd_optional = gr.Textbox(
+                        label="Optional attributes (JSON)", placeholder='{"efficiency": ">=95%"}'
+                    )
                 load_btn = gr.Button("Load dataset preview")
                 dataset_preview = gr.Code(label="Dataset preview (synthetic)", language="json")
                 notice = gr.Textbox(
@@ -724,9 +753,7 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                 gr.Markdown("### Compliance matrix and schedule risk")
                 comp_df = gr.Dataframe(label="Requirement compliance matrix", interactive=False)
                 risk_df = gr.Dataframe(label="Delivery / schedule risk", interactive=False)
-                disc_df = gr.Dataframe(
-                    label="Product discovery matches (only when requested)", interactive=False
-                )
+                disc_df = gr.Dataframe(label="Catalog technical suitability", interactive=False)
                 risk_chart = gr.BarPlot(
                     x="supplier",
                     y="variance_days",
@@ -802,10 +829,31 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
         )
 
         run_btn.click(
-            fn=lambda ds, cj, up, um, ipd, cat, mp: _render(
-                run_ui_assessment(ds, cj, up, um, ipd, cat, mp, s)
+            fn=lambda ds, cj, up, um, ipd, cat, mp, required, optional: _render(
+                run_ui_assessment(
+                    ds,
+                    cj,
+                    up,
+                    um,
+                    ipd,
+                    cat,
+                    mp,
+                    settings=s,
+                    required_attributes=required,
+                    optional_attributes=optional,
+                )
             ),
-            inputs=[dataset, custom_json, upload, use_model, include_pd, pd_category, pd_max],
+            inputs=[
+                dataset,
+                custom_json,
+                upload,
+                use_model,
+                include_pd,
+                pd_category,
+                pd_max,
+                pd_required,
+                pd_optional,
+            ],
             outputs=[
                 summary,
                 notice,

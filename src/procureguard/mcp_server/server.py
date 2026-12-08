@@ -125,11 +125,12 @@ _PARAMETER_KEYS = frozenset(
         "product_discovery",
         "category",
         "required_attributes",
+        "optional_attributes",
         "max_price",
     }
 )
 _BOOLEAN_PARAMETERS = frozenset({"use_model", "include_product_discovery"})
-_MAPPING_PARAMETERS = frozenset({"product_discovery", "required_attributes"})
+_MAPPING_PARAMETERS = frozenset({"product_discovery", "required_attributes", "optional_attributes"})
 
 
 def _invalid_parameters(message: str, field: str) -> AgentInputError:

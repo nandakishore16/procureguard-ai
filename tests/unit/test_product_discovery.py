@@ -103,3 +103,45 @@ def test_product_discovery_agent_evidence_is_valid() -> None:
     )
     EvidenceLedger(pack.evidence).validate_result(result)
     assert result.payload["matches"]
+
+
+def test_catalog_distinguishes_suitability_and_converts_units() -> None:
+    def entry(product_id: str, attributes: dict[str, str]) -> ProductCatalogEntry:
+        return ProductCatalogEntry(
+            catalog_id="CAT-UNIT",
+            product_id=product_id,
+            manufacturer="Synthetic Manufacturer",
+            category="ups",
+            description="Synthetic UPS",
+            attributes=attributes,
+        )
+
+    pack = make_pack(
+        product_catalog=catalog(
+            [
+                entry("FIT", {"rating": "0.6 MVA", "transfer": "12 ms"}),
+                entry("PARTIAL", {"rating": "600 kVA", "transfer": "16 ms"}),
+                entry("WEAK", {"rating": "0.4 MVA", "transfer": "12 ms"}),
+                entry("GAP", {"rating": "600 kW", "transfer": "12 ms"}),
+            ]
+        )
+    )
+    outcome = discover_products(
+        pack,
+        parameters={
+            "required_attributes": {"rating": ">=500 kVA"},
+            "optional_attributes": {"transfer": "<=0.015 s"},
+        },
+    )
+    assessments = {item["product_id"]: item for item in outcome.payload["assessments"]}
+    assert {key: item["suitability"] for key, item in assessments.items()} == {
+        "FIT": "suitable",
+        "PARTIAL": "partial",
+        "WEAK": "failed",
+        "GAP": "insufficient_evidence",
+    }
+    assert {item["product_id"] for item in outcome.payload["matches"]} == {"FIT", "PARTIAL"}
+    ledger = EvidenceLedger(pack.evidence)
+    for item in assessments.values():
+        for constraint in item["constraints"]:
+            assert constraint["actual"] in ledger.require(constraint["evidence_ids"][0]).content

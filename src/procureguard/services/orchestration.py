@@ -46,6 +46,7 @@ from procureguard.schemas.procurement import ProcurementPack
 from procureguard.schemas.telemetry import Telemetry
 from procureguard.services.agent_runtime import build_request, finalize_result
 from procureguard.services.confidence import make_escalation
+from procureguard.services.mitigations import build_mitigations
 from procureguard.services.pack_builder import extraction_issues
 
 _STATE_ORDER: dict[AgentStatus, int] = {
@@ -127,12 +128,13 @@ def _should_include_product_discovery(
 ) -> tuple[bool, dict[str, Any]]:
     query = parameters.get("product_discovery")
     discovery_parameters: dict[str, Any] = dict(query) if isinstance(query, dict) else {}
-    for key in ("category", "required_attributes", "max_price"):
+    for key in ("category", "required_attributes", "optional_attributes", "max_price"):
         if key in parameters and key not in discovery_parameters:
             discovery_parameters[key] = parameters[key]
     requested = bool(parameters.get("include_product_discovery")) or bool(
         discovery_parameters.get("category")
         or discovery_parameters.get("required_attributes")
+        or discovery_parameters.get("optional_attributes")
         or discovery_parameters.get("max_price") is not None
     )
     return pack.catalog is not None and requested, discovery_parameters
@@ -404,6 +406,7 @@ def build_procurement_graph(
             ),
             errors=errors,
             input_issues=input_issues,
+            mitigations=build_mitigations(pack, findings, escalations),
         )
 
         request = build_request(

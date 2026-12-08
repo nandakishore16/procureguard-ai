@@ -233,6 +233,26 @@ class GovernancePayload(StrictModel):
     evidence_ids: list[str] = Field(default_factory=list)
 
 
+class ProductSuitability(StrEnum):
+    """Evidence-supported suitability against the supplied query only."""
+
+    SUITABLE = "suitable"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class ProductConstraintAssessment(StrictModel):
+    """One constraint evaluated against a cited catalog attribute."""
+
+    attribute: str
+    criterion: str
+    actual: str | None = None
+    mandatory: bool
+    status: ComplianceStatus
+    evidence_ids: list[str] = Field(min_length=1)
+
+
 class ProductAlternative(StrictModel):
     """A supplied catalog product matching the discovery query."""
 
@@ -241,6 +261,8 @@ class ProductAlternative(StrictModel):
     manufacturer: str = Field(min_length=1)
     description: str = Field(min_length=1)
     match_score: float = Field(ge=0.0, le=1.0)
+    suitability: ProductSuitability = ProductSuitability.PARTIAL
+    constraints: list[ProductConstraintAssessment] = Field(default_factory=list)
     reference_price: Money | None = None
     currency: str
     attributes: dict[str, str] = Field(default_factory=dict)
@@ -253,8 +275,21 @@ class ProductDiscoveryPayload(StrictModel):
 
     query: dict[str, str] = Field(default_factory=dict)
     matches: list[ProductAlternative] = Field(default_factory=list)
+    assessments: list[ProductAlternative] = Field(default_factory=list)
     catalog_synthetic: bool = True
     no_match_reason: str | None = None
+
+
+class MitigationAction(StrictModel):
+    """An evidence-linked request for corrective information or human review."""
+
+    escalation_id: str
+    supplier_id: str | None = None
+    finding_id: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    priority: Severity
+    action: str
+    required_information: list[str] = Field(default_factory=list)
 
 
 class WorkflowError(StrictModel):
@@ -276,3 +311,4 @@ class WorkflowPayload(StrictModel):
     product_discovery: ProductDiscoveryPayload | None = None
     errors: list[WorkflowError] = Field(default_factory=list)
     input_issues: list[str] = Field(default_factory=list)
+    mitigations: list[MitigationAction] = Field(default_factory=list)

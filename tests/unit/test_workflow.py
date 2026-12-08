@@ -127,3 +127,27 @@ def test_workflow_agent_entry_point_is_callable() -> None:
     assert result.run_id == request.run_id
     assert result.telemetry.model_calls == 0
     assert result.telemetry.input_tokens is None
+
+
+def test_mitigations_link_to_actual_escalations_and_evidence() -> None:
+    from procureguard.services.dataset import load_synthetic_pack
+
+    pack = load_synthetic_pack()
+    result = run_workflow(pack, run_id="mitigation-demo")
+
+    mitigations = {item["escalation_id"]: item for item in result.payload["mitigations"]}
+    violations = [
+        item for item in result.escalations if item.code.value == "mandatory_requirement_violation"
+    ]
+    assert violations
+    finding_ids = {finding.finding_id for finding in result.findings}
+    ledger = EvidenceLedger(pack.evidence)
+    for violation in violations:
+        mitigation = mitigations[violation.escalation_id]
+        assert mitigation["supplier_id"] == violation.subject_id.split(":")[0]
+        assert mitigation["priority"] == "critical"
+        assert mitigation["finding_id"] in finding_ids
+        assert mitigation["evidence_ids"] == violation.evidence_ids
+        assert "revised submittal" in mitigation["action"]
+        for evidence_id in mitigation["evidence_ids"]:
+            ledger.require(evidence_id)
