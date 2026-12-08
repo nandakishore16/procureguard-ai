@@ -24,7 +24,7 @@ from procureguard.schemas.procurement import (
 from procureguard.services.agent_runtime import build_request
 from procureguard.services.dataset import load_dataset_pack
 from procureguard.services.evidence import normalize_pack
-from procureguard.services.pack_builder import build_pack_from_documents
+from procureguard.services.pack_builder import build_pack_from_documents, extraction_issues
 from procureguard.services.workflow import run_workflow
 
 _RUNNERS = {
@@ -54,6 +54,7 @@ def resolve_pack(
     dataset_id: str = "dc-electrical-01",
     documents: list[ProcurementDocument] | None = None,
     settings: Settings,
+    use_model: bool = False,
 ) -> ProcurementPack:
     """Resolve a supplied pack, extracted document pack, or bundled dataset.
 
@@ -71,11 +72,15 @@ def resolve_pack(
     if pack is not None:
         parsed = ProcurementPackInput.model_validate(pack) if isinstance(pack, dict) else pack
         return normalize_pack(parsed)
-    if documents:
+    if documents is not None:
+        if len({document.document_id for document in documents}) != len(documents):
+            raise AgentInputError("supplied documents must have unique document IDs")
         return build_pack_from_documents(
             documents,
             pack_id=f"pack-documents-{uuid4().hex[:8]}",
             title="Extracted procurement document pack",
+            use_model=use_model,
+            settings=settings,
         ).pack
     return load_dataset_pack(dataset_id, root=settings.datasets_dir)
 
@@ -100,6 +105,13 @@ def invoke_agent(
             settings=settings,
             repository=repository,
         )
+    if agent_name != AgentName.DOCUMENT_INTELLIGENCE:
+        blocking = [issue for issue in extraction_issues(pack) if issue.blocking]
+        if blocking:
+            raise AgentInputError(
+                "document extraction requires human resolution before specialist analysis",
+                details={"issues": [issue.model_dump(mode="json") for issue in blocking]},
+            )
     if agent_name not in _RUNNERS:
         raise AgentInputError(
             "unsupported agent name",

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from procureguard.main import create_app
@@ -258,3 +262,74 @@ def test_document_upload_endpoint_ingests_safe_file(tmp_path) -> None:
         assert body["document"]["title"]
         assert body["document"]["pages"]
         assert body["filename"] == "quote.txt"
+
+
+_STAGE2_DOCUMENTS = (
+    Path(__file__).resolve().parents[2] / "datasets/synthetic/stage2-complete/documents.json"
+)
+
+
+@pytest.mark.parametrize(
+    ("document_id", "old", "new", "supplier", "ranking_first"),
+    [
+        (None, "", "", "SUP-COBALT", "SUP-BEACON"),
+        (
+            "DOC-QUOTE-ATLAS-101",
+            "unit price USD 240,000.00",
+            "unit price USD 20,000.00",
+            "SUP-COBALT",
+            "SUP-ATLAS",
+        ),
+        (
+            "DOC-QUOTE-ATLAS-101",
+            "Delivery: 18 weeks",
+            "Delivery: 12 weeks",
+            "SUP-ATLAS",
+            "SUP-BEACON",
+        ),
+        (
+            "DOC-SUBMITTAL-COBALT-101",
+            "Offered value: 550 kVA",
+            "Offered value: 400 kVA",
+            None,
+            "SUP-BEACON",
+        ),
+    ],
+)
+def test_uploaded_text_changes_assessment(
+    tmp_path, document_id, old, new, supplier, ranking_first
+) -> None:
+    documents = json.loads(_STAGE2_DOCUMENTS.read_text(encoding="utf-8"))
+    with _client(tmp_path) as client:
+        uploaded = []
+        for doc in documents:
+            source = doc["pages"][0]["text"]
+            if doc["document_id"] == document_id:
+                assert old in source
+                source = source.replace(old, new)
+            filename = f"synthetic-{doc['document_type']}-{doc['document_id']}.txt"
+            response = client.post(
+                "/api/v1/documents/upload",
+                files={"file": (filename, source.encode(), "text/plain")},
+            )
+            assert response.status_code == 200
+            uploaded.append(response.json()["document"])
+        response = client.post("/api/v1/assessment", json={"documents": uploaded})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["synthetic"] is False
+    assert result["payload"]["governance"]["recommended_supplier_id"] == supplier
+    assert result["payload"]["bid_leveling"]["ranking"][0] == ranking_first
+
+
+def test_explicit_empty_document_assessment_cannot_use_dataset(tmp_path) -> None:
+    with _client(tmp_path) as client:
+        response = client.post("/api/v1/assessment", json={"documents": []})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["synthetic"] is False
+    assert result["status"] == "insufficient_evidence"
+    assert result["payload"]["governance"]["recommended_supplier_id"] is None
+    assert result["payload"]["input_issues"]

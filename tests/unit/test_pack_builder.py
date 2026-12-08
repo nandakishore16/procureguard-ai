@@ -6,9 +6,12 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+from procureguard.config import Settings
 from procureguard.schemas.common import AgentStatus
 from procureguard.schemas.procurement import ProcurementDocument
 from procureguard.services.evidence import EvidenceLedger
+from procureguard.services.gemini import ModelExtractionResult
+from procureguard.services.invocation import resolve_pack
 from procureguard.services.pack_builder import build_pack_from_documents
 from procureguard.services.workflow import run_workflow
 
@@ -130,9 +133,7 @@ def test_changed_compliance_attribute_changes_downstream_assessment() -> None:
         for report in result.payload["compliance"]["reports"]
         if report["supplier_id"] == "SUP-COBALT"
     )
-    rq01 = next(
-        item for item in cobalt_report["assessments"] if item["requirement_id"] == "RQ-01"
-    )
+    rq01 = next(item for item in cobalt_report["assessments"] if item["requirement_id"] == "RQ-01")
     assert rq01["status"] == "non_compliant"
     assert result.payload["governance"]["recommended_supplier_id"] != "SUP-COBALT"
 
@@ -227,3 +228,100 @@ def test_product_mismatch_is_not_silently_reconciled() -> None:
         and issue.subject_id == "SQ-BEACON-101:RFQ-01"
         for issue in build.issues
     )
+
+
+def test_model_quotation_prices_reach_bid_calculations(monkeypatch) -> None:
+    payloads = _document_payloads()
+    quote = next(doc for doc in payloads if doc["document_id"] == "DOC-QUOTE-COBALT-101")
+    page = quote["pages"][0]
+    page["tables"] = []
+    source_lines = [line for line in page["text"].splitlines() if line.startswith("Line ")]
+    for source in source_lines:
+        page["text"] = page["text"].replace(source, source.removeprefix("Line "))
+    page["text"] = page["text"].replace("45,000.00", "40,000.00")
+
+    def field(value: str, quote: str) -> dict:
+        return {"value": value, "quote": quote, "page": 1}
+
+    lines = []
+    for source, product, quantity, unit, price in zip(
+        source_lines,
+        ["SYN-UPS-500", "SYN-XFMR-2500", "SYN-ATS-4000", "SYN-SWGR-MV"],
+        ["4", "2", "2", "1"],
+        ["ea", "ea", "ea", "lot"],
+        ["40000", "101500", "61000", "255000"],
+        strict=True,
+    ):
+        source = source.removeprefix("Line ").replace("45,000.00", "40,000.00")
+        lines.append(
+            {
+                "description": field(product, source),
+                "product_code": field(product, source),
+                "quantity": field(quantity, source),
+                "unit": field(unit, source),
+                "unit_price": field(price, source),
+            }
+        )
+
+    class QuotationExtractor:
+        def extract(self, **kwargs) -> ModelExtractionResult:
+            return ModelExtractionResult(
+                payload={
+                    "quotation": {
+                        "supplier_name": field(
+                            "Cobalt Electric Supply", "Supplier: Cobalt Electric Supply"
+                        ),
+                        "quotation_id": field("SQ-COBALT-101", "Quotation: SQ-COBALT-101"),
+                        "lines": lines,
+                    }
+                },
+                model="mock-extractor",
+                prompt_version=kwargs["prompt_version"],
+                input_tokens=100,
+                output_tokens=200,
+            )
+
+    monkeypatch.setattr(
+        "procureguard.services.pack_builder.GeminiStructuredExtractor",
+        lambda settings: QuotationExtractor(),
+    )
+    documents = [ProcurementDocument.model_validate(item) for item in payloads]
+    pack = resolve_pack(None, documents=documents, use_model=True, settings=Settings())
+    result = run_workflow(pack, run_id="run-stage2-model-price")
+    assert result.payload["governance"]["recommended_supplier_id"] == "SUP-COBALT"
+    cobalt = next(
+        item
+        for item in result.payload["bid_leveling"]["evaluations"]
+        if item["supplier_id"] == "SUP-COBALT"
+    )
+    assert cobalt["evaluated_total"] == "791800.00"
+    assert result.telemetry.model_calls == 1
+    assert result.telemetry.input_tokens == 100
+    assert result.telemetry.output_tokens == 200
+    evidence = EvidenceLedger(pack.evidence).require("ev:SQ-COBALT-101:line:RFQ-01")
+    assert evidence.document_id == "DOC-QUOTE-COBALT-101"
+    assert "unit price USD 40,000.00" in evidence.quote
+
+    # The same exact source quote supports quantity 4, but does not support a unit price of 4.
+    lines[0]["unit_price"]["value"] = "4"
+    build = build_pack_from_documents(documents, use_model=True, extractor=QuotationExtractor())
+    assert any(issue.code == "invalid_evidence" for issue in build.issues)
+    cobalt_quote = next(q for q in build.pack.quotations if q.supplier_id == "SUP-COBALT")
+    assert cobalt_quote.line_items[0].unit_price is None
+
+
+def test_conflicting_quotation_documents_block_recommendation() -> None:
+    payloads = _document_payloads()
+    duplicate = deepcopy(
+        next(doc for doc in payloads if doc["document_id"] == "DOC-QUOTE-COBALT-101")
+    )
+    duplicate["document_id"] = "DOC-QUOTE-COBALT-REVISION"
+    duplicate["pages"][0]["text"] = duplicate["pages"][0]["text"].replace("45,000.00", "40,000.00")
+    documents = [ProcurementDocument.model_validate(item) for item in [*payloads, duplicate]]
+    build = build_pack_from_documents(documents)
+
+    assert build.status == "insufficient_evidence"
+    assert any(issue.code == "contradictory_documents" for issue in build.issues)
+    result = run_workflow(build.pack, run_id="run-conflicting-document")
+    assert result.status == AgentStatus.INSUFFICIENT_EVIDENCE
+    assert result.payload["governance"]["recommended_supplier_id"] is None

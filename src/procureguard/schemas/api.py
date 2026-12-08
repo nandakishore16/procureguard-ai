@@ -37,7 +37,7 @@ class AssessmentRequest(StrictModel):
     """Request a full assessment from a pack, documents, or a bundled dataset."""
 
     pack: ProcurementPackInput | None = None
-    documents: list[ProcurementDocument] = Field(default_factory=list)
+    documents: list[ProcurementDocument] | None = None
     dataset_id: str = "dc-electrical-01"
     run_id: str | None = Field(default=None, min_length=1, max_length=128)
     parameters: dict[str, Any] = Field(default_factory=dict)
@@ -55,7 +55,7 @@ class AgentInvocationRequest(StrictModel):
     """Invoke one specialist independently from a pack, documents, or a dataset."""
 
     pack: ProcurementPackInput | None = None
-    documents: list[ProcurementDocument] = Field(default_factory=list)
+    documents: list[ProcurementDocument] | None = None
     dataset_id: str = "dc-electrical-01"
     run_id: str | None = Field(default=None, min_length=1, max_length=128)
     parameters: dict[str, Any] = Field(default_factory=dict)

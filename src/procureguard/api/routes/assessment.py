@@ -35,8 +35,9 @@ async def create_assessment(
     pack = resolve_pack(
         payload.pack,
         dataset_id=payload.dataset_id,
-        documents=payload.documents or None,
+        documents=payload.documents,
         settings=settings,
+        use_model=payload.parameters.get("use_model") is True,
     )
     return invoke_agent(
         AgentName.WORKFLOW,
@@ -73,8 +74,9 @@ async def invoke_specialist(
     pack = resolve_pack(
         payload.pack,
         dataset_id=payload.dataset_id,
-        documents=payload.documents or None,
+        documents=payload.documents,
         settings=settings,
+        use_model=payload.parameters.get("use_model") is True,
     )
     return invoke_agent(
         agent_name,

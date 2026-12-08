@@ -41,10 +41,12 @@ from procureguard.schemas.common import (
 )
 from procureguard.schemas.confidence import Confidence
 from procureguard.schemas.envelope import AgentRequest, AgentResult
-from procureguard.schemas.findings import Contradiction, Escalation, Finding
+from procureguard.schemas.findings import Contradiction, Escalation, EscalationCode, Finding
 from procureguard.schemas.procurement import ProcurementPack
 from procureguard.schemas.telemetry import Telemetry
 from procureguard.services.agent_runtime import build_request, finalize_result
+from procureguard.services.confidence import make_escalation
+from procureguard.services.pack_builder import extraction_issues
 
 _STATE_ORDER: dict[AgentStatus, int] = {
     AgentStatus.OK: 0,
@@ -147,6 +149,7 @@ def build_procurement_graph(
     def validate_input(state: ProcurementWorkflowState) -> dict[str, Any]:
         pack = state["pack"]
         issues: list[str] = []
+        issues.extend(issue.message for issue in extraction_issues(pack) if issue.blocking)
         if not pack.evidence:
             issues.append("The pack has no normalized evidence records.")
         if not pack.quotations:
@@ -182,7 +185,10 @@ def build_procurement_graph(
             if agent_name == AgentName.DOCUMENT_INTELLIGENCE:
                 result = runner(
                     request,
-                    use_model=bool(state.get("parameters", {}).get("use_model", False)),
+                    use_model=(
+                        state.get("parameters", {}).get("use_model") is True
+                        and state["pack"].metadata.get("source_mode") != "uploaded_documents"
+                    ),
                     settings=resolved_settings,
                 )
             elif agent_name == AgentName.PRODUCT_DISCOVERY:
@@ -304,6 +310,27 @@ def build_procurement_graph(
         ]
         findings = [finding for result in results for finding in result.findings]
         escalations = [escalation for result in results for escalation in result.escalations]
+        for issue in extraction_issues(pack):
+            code = (
+                EscalationCode(issue.code)
+                if issue.code in EscalationCode._value2member_map_
+                else EscalationCode.INSUFFICIENT_EVIDENCE
+            )
+            escalations.append(
+                make_escalation(
+                    code=code,
+                    subject=issue.subject_id or issue.document_id or pack.pack_id,
+                    message=issue.message,
+                    missing_evidence=issue.missing,
+                    severity=issue.severity,
+                    blocking=issue.blocking,
+                    evidence_ids=[
+                        evidence_id
+                        for evidence_id in issue.evidence_ids
+                        if evidence_id in state["evidence_ids"]
+                    ],
+                )
+            )
         escalations = list(
             {escalation.escalation_id: escalation for escalation in escalations}.values()
         )
@@ -336,6 +363,7 @@ def build_procurement_graph(
                     "resolve the listed issues."
                 ),
                 specialist_statuses={},
+                blocking_escalations=[issue for issue in escalations if issue.blocking],
                 human_review_required=True,
             )
             governance_confidence = None
@@ -348,6 +376,12 @@ def build_procurement_graph(
             status = _worst_status([result.status for result in results])
 
         telemetry = _aggregate_telemetry(results, started_at, completed_at)
+        extraction_telemetry = pack.metadata.get("extraction_telemetry")
+        if pack.metadata.get("source_mode") == "uploaded_documents" and extraction_telemetry:
+            extraction = Telemetry.model_validate(extraction_telemetry)
+            telemetry = extraction.model_copy(
+                update={"latency_ms": round(telemetry.latency_ms + extraction.latency_ms, 3)}
+            )
         confidence = governance_confidence
         if confidence is None and results:
             confidences = [result.confidence for result in results if result.confidence]

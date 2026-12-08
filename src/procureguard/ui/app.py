@@ -17,6 +17,7 @@ from procureguard.services.evidence import normalize_pack
 from procureguard.services.ingestion import ingest_file
 from procureguard.services.invocation import new_run_id
 from procureguard.services.pack_builder import build_pack_from_documents
+from procureguard.services.uploads import save_upload_bytes
 from procureguard.services.workflow import run_workflow
 from procureguard.ui.evaluation import run_evaluation_suite
 
@@ -84,17 +85,17 @@ def _result_to_report(
     }
 
 
-def _ingest_uploaded_files(
-    uploaded_files: list[Any] | None, settings: Settings, run_id: str
-) -> list[Any]:
+def _ingest_uploaded_files(uploaded_files: list[Any] | None, settings: Settings) -> list[Any]:
     """Copy uploaded files to the local artifacts folder and ingest them read-only."""
     docs = []
     for f in uploaded_files or []:
-        path = Path(f.name if hasattr(f, "name") else str(f))
-        data = path.read_bytes()
-        stored = Path(settings.artifacts_dir) / "uploads" / f"ui-{run_id[:8]}-{path.name}"
-        stored.parent.mkdir(parents=True, exist_ok=True)
-        stored.write_bytes(data)
+        path = Path(f if isinstance(f, (str, Path)) else f.name)
+        max_bytes = settings.max_upload_mb * 1024 * 1024
+        with path.open("rb") as stream:
+            data = stream.read(max_bytes + 1)
+        stored = save_upload_bytes(
+            data, path.name, Path(settings.artifacts_dir) / "uploads", max_bytes=max_bytes
+        )
         docs.append(
             ingest_file(
                 stored,
@@ -114,7 +115,7 @@ def preview_uploaded_documents(
         return "{}", "Select at least one document before previewing extraction."
     run_id = new_run_id()
     try:
-        docs = _ingest_uploaded_files(uploaded_files, s, run_id)
+        docs = _ingest_uploaded_files(uploaded_files, s)
         build = build_pack_from_documents(
             docs,
             pack_id=f"upload-preview-{run_id[:8]}",
@@ -128,12 +129,7 @@ def preview_uploaded_documents(
             ],
             "issues": [issue.model_dump(mode="json") for issue in build.issues],
             "missing_information": sorted(
-                {
-                    item
-                    for issue in build.issues
-                    for item in issue.missing_evidence
-                    if item
-                }
+                {item for issue in build.issues for item in issue.missing if item}
             ),
             "documents": [document.document_id for document in build.pack.documents],
             "rfq_lines": len(build.pack.rfq.line_items) if build.pack.rfq else 0,
@@ -184,11 +180,13 @@ def run_ui_assessment(
             source_notice = SYNTHETIC_NOTICE if pack.synthetic else USER_NOTICE
             evidence_map = _evidence_map_for_pack(pack)
         elif uploaded_files:
-            docs = _ingest_uploaded_files(uploaded_files, s, run_id)
+            docs = _ingest_uploaded_files(uploaded_files, s)
             build = build_pack_from_documents(
                 docs,
                 pack_id=f"upload-{run_id[:8]}",
                 title="Uploaded document pack",
+                use_model=use_model,
+                settings=s,
             )
             pack = build.pack
             blocking = [issue for issue in build.issues if issue.blocking]

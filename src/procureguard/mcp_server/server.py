@@ -242,6 +242,7 @@ def create_mcp_server(
                 dataset_id=dataset_id,
                 documents=documents,
                 settings=resolved,
+                use_model=params.get("use_model", False),
             )
             resolved_run_id = _resolve_run_id(run_id)
             dependencies = _validate_governance_dependencies(agent_name, specialist_results)
@@ -424,6 +425,7 @@ def create_mcp_server(
                 dataset_id=dataset_id,
                 documents=documents,
                 settings=resolved,
+                use_model=params.get("use_model", False),
             )
             resolved_run_id = _resolve_run_id(run_id)
             result = run_workflow(

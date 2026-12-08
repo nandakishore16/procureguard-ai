@@ -240,3 +240,29 @@ missing pricing/usage is shown as unavailable/zero-config, never invented. Live 
 ## Demo walkthrough
 
 See `DEMO_SCRIPT.md` for a 5-minute demo flow (problem, agents, assessment, evidence, human review, observability, MCP interoperability).
+
+### File uploads and direct document assessment
+
+For REST, POST each file as multipart field `file` to
+`/api/v1/documents/upload`. Collect each response's `document` object and POST
+`{"documents": [...], "parameters": {"use_model": false}}` to
+`/api/v1/assessment`. The MCP `run_procurement_assessment` tool accepts the same
+`documents` array of ingested records. In Gradio, use the file upload control,
+preview extraction, then run the assessment.
+
+The verified normalization layout uses labeled UTF-8 text or Markdown, text-bearing
+PDF pages, or recognized tables with explicit field headers. Ingestion also
+accepts CSV, XLSX and JSON tables. It tests source structure before a pack can be
+assessed. Include an RFQ with requested lines, supplier quotations with explicit
+currency, quantities, unit prices and lead times, technical requirements and
+corresponding supplier submittals, and a dated schedule. Use identifiers or exact
+product or description matches to reconcile quotation and RFQ lines. The
+`stage2-complete` fixture contains representative synthetic layouts.
+
+Blocking extraction diagnostics return `insufficient_evidence` with the
+information a reviewer needs to provide. An explicit empty document array also
+returns insufficient evidence. Scanned PDFs, generic unstructured tender
+formats, uncertain product mappings, and conflicting quotation revisions require
+review. Optional model assistance is limited to quotations without recognized
+line layouts. Accepted price values require a quoted unit-price expression and
+still pass deterministic pack and bid validation.

@@ -31,8 +31,9 @@ from procureguard.core.errors import (
     ModelOutputInvalidError,
     ModelRequestError,
 )
+from procureguard.observability.telemetry import Stopwatch, model_telemetry
 from procureguard.schemas.agents import FactType
-from procureguard.schemas.common import Severity, StrictModel
+from procureguard.schemas.common import Severity, StrictModel, ValidationOutcome
 from procureguard.schemas.procurement import (
     DocumentTable,
     ProcurementDocument,
@@ -53,9 +54,18 @@ from procureguard.schemas.procurement import (
     TechnicalRequirement,
 )
 from procureguard.services.evidence import (
+    catalog_evidence_id,
+    exclusion_evidence_id,
     normalize_pack,
     page_evidence_id,
+    quote_delivery_evidence_id,
+    quote_freight_evidence_id,
+    quote_line_evidence_id,
+    quote_tax_evidence_id,
+    requirement_evidence_id,
+    submittal_item_evidence_id,
     table_row_evidence_id,
+    task_evidence_id,
 )
 from procureguard.services.fact_validation import value_supported_by_text
 from procureguard.services.gemini import GeminiStructuredExtractor, StructuredExtractor
@@ -338,6 +348,7 @@ class _State:
     catalog_id: str | None = None
     derived_identifiers: list[str] = field(default_factory=list)
     model_attempted: bool = False
+    model_calls: int = 0
     model_succeeded: bool = False
     model_failed: bool = False
     model_records: list[Any] = field(default_factory=list)
@@ -516,6 +527,14 @@ def _record_value(
     table_id: str | None = None,
     row_id: str | None = None,
 ) -> None:
+    if table_id is None and (quote or value):
+        needle = str(quote or value).strip()
+        for source_page in document.pages:
+            if needle and needle in source_page.text:
+                page = source_page.page_number
+                evidence_id = page_evidence_id(document.document_id, page)
+                quote = needle
+                break
     state.proof(
         entity_type=entity_type,
         entity_id=entity_id,
@@ -624,8 +643,19 @@ def _merge_quotation_fields(
             "freight_cost",
             "freight_included",
         ):
-            if not existing.get(field_name) and record.get(field_name):
-                existing[field_name] = record[field_name]
+            original, incoming = existing.get(field_name), record.get(field_name)
+            if incoming and not original:
+                existing[field_name] = incoming
+            elif incoming and _clean(original).casefold() != _clean(incoming).casefold():
+                state.issue(
+                    "contradictory_documents",
+                    f"Quotation {key} has conflicting {field_name} values.",
+                    document_id=document.document_id,
+                    subject_id=key,
+                    field_name=field_name,
+                    missing=[f"confirmed {field_name} for {key}"],
+                    evidence_ids=[evidence_id],
+                )
 
     entity_id = quotation_id or supplier_name
     for field_name in (
@@ -662,8 +692,7 @@ def _merge_quotation_fields(
     unit = record.get("unit", "")
     unit_price_text = record.get("unit_price", "")
     price_pending = any(
-        token in unit_price_text.casefold()
-        for token in ("pending", "tbd", "not quoted", "n/a")
+        token in unit_price_text.casefold() for token in ("pending", "tbd", "not quoted", "n/a")
     )
     unit_price = None if price_pending else _parse_decimal(unit_price_text)
     if description or quantity is not None or unit_price is not None or price_pending:
@@ -742,9 +771,7 @@ def _extract_quotation_table(
         evidence_id = table_row_evidence_id(
             document.document_id, page_number, table.table_id, row_index
         )
-        _merge_quotation_fields(
-            state, document, record, page_number, table, row_index, evidence_id
-        )
+        _merge_quotation_fields(state, document, record, page_number, table, row_index, evidence_id)
     return True
 
 
@@ -865,7 +892,9 @@ def _extract_schedule_table(
             successor = record.get("successor_id", "")
             if not predecessor or not successor:
                 continue
-            dependency_id = record.get("dependency_id", "") or f"D{len(state.schedule_dependencies) + 1}"
+            dependency_id = (
+                record.get("dependency_id", "") or f"D{len(state.schedule_dependencies) + 1}"
+            )
             state.schedule_dependencies.append(
                 {
                     "dependency_id": dependency_id,
@@ -948,7 +977,9 @@ def _extract_exclusion_table(
             document.document_id, page_number, table.table_id, row_index
         )
         if exclusion["quotation_id"] and exclusion["quotation_id"] in state.quotations:
-            state.quotations[exclusion["quotation_id"]].setdefault("exclusions", []).append(exclusion)
+            state.quotations[exclusion["quotation_id"]].setdefault("exclusions", []).append(
+                exclusion
+            )
         else:
             state.pack_exclusions.append(exclusion)
         if exclusion["estimated_cost"] is None:
@@ -1007,7 +1038,9 @@ def _extract_catalog_table(
         }
         state.catalog_entries.append(
             {
-                "catalog_id": record.get("catalog_id", "") or state.catalog_id or document.document_id,
+                "catalog_id": record.get("catalog_id", "")
+                or state.catalog_id
+                or document.document_id,
                 "product_id": product_id,
                 "manufacturer": record.get("manufacturer", "") or "unknown",
                 "category": record.get("category", "") or "general",
@@ -1050,12 +1083,9 @@ def _extract_rfq_table(
     rfq_id = _rfq_id_from_text(text) or f"RFQ-{_slug(document.document_id)}"
     state.rfq = state.rfq or {
         "rfq_id": rfq_id,
-        "project_name": _match_line(text, r"(?im)^\s*Project:\s*(.+)$")
-        or document.title,
+        "project_name": _match_line(text, r"(?im)^\s*Project:\s*(.+)$") or document.title,
         "issued_date": _match_line(text, r"(?im)^\s*Issued date:\s*(.+)$"),
-        "required_on_site_date": _match_line(
-            text, r"(?im)^\s*Required on site date:\s*(.+)$"
-        ),
+        "required_on_site_date": _match_line(text, r"(?im)^\s*Required on site date:\s*(.+)$"),
         "currency": _match_line(text, r"(?im)^\s*Currency:\s*([A-Z]{3})"),
         "lines": [],
         "notes": [],
@@ -1160,9 +1190,7 @@ def _infer_category(statement: str) -> str:
     return "general"
 
 
-def _quotation_from_text(
-    state: _State, document: ProcurementDocument
-) -> bool:
+def _quotation_from_text(state: _State, document: ProcurementDocument) -> bool:
     text = _page_text(document)
     supplier_name = _match_line(text, r"(?im)^\s*Supplier(?: name)?:\s*(.+)$")
     quotation_id = _match_line(text, r"(?im)^\s*Quotation(?: ID)?:\s*(\S+)")
@@ -1171,6 +1199,17 @@ def _quotation_from_text(
     supplier_id = _match_line(text, r"(?im)^\s*Supplier ID:\s*(\S+)")
     key = quotation_id or f"{supplier_name}:{_match_line(text, r'(?im)^\s*Issued date:\s*(.+)$')}"
     quotation = state.quotations.get(key)
+    if quotation is not None and quotation["document_id"] != document.document_id:
+        state.issue(
+            "contradictory_documents",
+            f"Quotation {key} occurs in multiple documents. Confirm the controlling version.",
+            document_id=document.document_id,
+            subject_id=key,
+            field_name="quotation_id",
+            missing=[f"controlling version of {key}"],
+            evidence_ids=[page_evidence_id(document.document_id, document.pages[0].page_number)],
+        )
+        return True
     if quotation is None:
         quotation = {
             "quotation_id": quotation_id,
@@ -1190,9 +1229,7 @@ def _quotation_from_text(
         }
         state.quotations[key] = quotation
     if re.search(r"(?i)\bfreight(?: cost)?\s*[:=]\s*(?:USD\s*)?\$?\s*[0-9]", text):
-        quotation["freight_cost"] = _match_line(
-            text, r"(?im)^\s*Freight(?: cost)?\s*[:=]\s*(.+)$"
-        )
+        quotation["freight_cost"] = _match_line(text, r"(?im)^\s*Freight(?: cost)?\s*[:=]\s*(.+)$")
         quotation["freight_included"] = "no"
 
     entity_id = quotation_id or supplier_name
@@ -1230,9 +1267,7 @@ def _quotation_from_text(
         product_match = re.search(r"(?i)\bproduct:?\s+([A-Za-z0-9._-]+)", raw)
         if product_match:
             product = _clean_code(product_match.group(1))
-        quantity_match = re.search(
-            r"(?i)\bquantity\s*[:=]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)", raw
-        )
+        quantity_match = re.search(r"(?i)\bquantity\s*[:=]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)", raw)
         unit_match = re.search(r"(?i)\bunit\s*[:=]?\s*([A-Za-z%]+)", raw)
         price_match = re.search(
             r"(?i)\bunit price\s*[:=]?\s*(?:USD\s*|\$)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)", raw
@@ -1303,7 +1338,7 @@ def _quotation_from_text(
             quote=match.group(0).strip(),
         )
 
-    for exclusion_match in re.finditer(r"(?i)([^.;\n]+?\bexcluded\b[^.;\n]*)", text):
+    for exclusion_match in re.finditer(r"(?i)([^;\n]+?\bexcluded\b[^;\n]*)", text):
         phrase = exclusion_match.group(1).strip(" ,;:-")
         if "freight" in phrase.casefold():
             continue
@@ -1357,9 +1392,7 @@ def _rfq_from_text(state: _State, document: ProcurementDocument) -> bool:
         "rfq_id": rfq_id or f"RFQ-{_slug(document.document_id)}",
         "project_name": _match_line(text, r"(?im)^\s*Project:\s*(.+)$") or document.title,
         "issued_date": _match_line(text, r"(?im)^\s*Issued date:\s*(.+)$"),
-        "required_on_site_date": _match_line(
-            text, r"(?im)^\s*Required on site date:\s*(.+)$"
-        ),
+        "required_on_site_date": _match_line(text, r"(?im)^\s*Required on site date:\s*(.+)$"),
         "currency": _match_line(text, r"(?im)^\s*Currency:\s*([A-Z]{3})"),
         "lines": [],
         "notes": [],
@@ -1396,9 +1429,7 @@ def _rfq_from_text(state: _State, document: ProcurementDocument) -> bool:
 
 def _requirements_from_text(state: _State, document: ProcurementDocument) -> bool:
     text = _page_text(document)
-    matches = list(
-        re.finditer(r"(?im)^\s*([A-Z]{2,}[A-Z0-9._-]*-\d+)\s*:\s*(.+)$", text)
-    )
+    matches = list(re.finditer(r"(?im)^\s*([A-Z]{2,}[A-Z0-9._-]*-\d+)\s*:\s*(.+)$", text))
     if not matches:
         return False
     page_number = document.pages[0].page_number if document.pages else 1
@@ -1447,9 +1478,7 @@ def _requirements_from_text(state: _State, document: ProcurementDocument) -> boo
 def _submittal_from_text(state: _State, document: ProcurementDocument) -> bool:
     """Extract a supplier submittal from plain text with requirement responses."""
     text = _page_text(document)
-    matches = list(
-        re.finditer(r"(?im)^\s*([A-Z]{2,}[A-Z0-9._-]*-\d+)\s*:\s*(.+)$", text)
-    )
+    matches = list(re.finditer(r"(?im)^\s*([A-Z]{2,}[A-Z0-9._-]*-\d+)\s*:\s*(.+)$", text))
     if not matches:
         return False
     supplier_id = _match_line(text, r"(?im)^\s*Supplier ID\s*:\s*(\S+)")
@@ -1460,6 +1489,17 @@ def _submittal_from_text(state: _State, document: ProcurementDocument) -> bool:
     submittal_id = submittal_id or f"SUB-{_slug(supplier_id or supplier_name)}"
     page_number = document.pages[0].page_number if document.pages else 1
     evidence_id = page_evidence_id(document.document_id, page_number)
+    if submittal_id in state.submittals:
+        state.issue(
+            "contradictory_documents",
+            f"Submittal {submittal_id} occurs in multiple documents.",
+            subject_id=supplier_id or supplier_name,
+            document_id=document.document_id,
+            field_name="submittal_id",
+            missing=[f"controlling version of {submittal_id}"],
+            evidence_ids=[evidence_id],
+        )
+        return True
     submittal = {
         "submittal_id": submittal_id,
         "supplier_id": supplier_id or supplier_name,
@@ -1472,7 +1512,8 @@ def _submittal_from_text(state: _State, document: ProcurementDocument) -> bool:
         requirement_id = match.group(1)
         rest = match.group(2).strip()
         offered = _match_line(
-            rest, r"(?i)Offered value\s*:\s*(.+?)(?:\s*[.;]\s*(?:Product|Manufacturer|Documentation)|\s*$)"
+            rest,
+            r"(?i)Offered value\s*:\s*(.+?)(?:\s*[.;]\s*(?:Product|Manufacturer|Documentation)|\s*$)",
         )
         if not offered:
             continue
@@ -1506,9 +1547,7 @@ def _submittal_from_text(state: _State, document: ProcurementDocument) -> bool:
 
 def _schedule_from_text(state: _State, document: ProcurementDocument) -> bool:
     text = _page_text(document)
-    task_matches = list(
-        re.finditer(r"(?im)^\s*Task\s+([A-Za-z0-9._-]+)\s*:\s*(.+)$", text)
-    )
+    task_matches = list(re.finditer(r"(?im)^\s*Task\s+([A-Za-z0-9._-]+)\s*:\s*(.+)$", text))
     dependency_matches = list(
         re.finditer(
             r"(?im)^\s*Dependency\s+([A-Za-z0-9._-]+)\s*:\s*"
@@ -1530,9 +1569,7 @@ def _schedule_from_text(state: _State, document: ProcurementDocument) -> bool:
             "required_on_site_date": _match_line(
                 rest, r"(?i)required_on_site_date\s*[:=]\s*([0-9-]+)"
             ),
-            "duration_days": _parse_int(
-                _match_line(rest, r"(?i)duration_days\s*[:=]\s*([0-9]+)")
-            )
+            "duration_days": _parse_int(_match_line(rest, r"(?i)duration_days\s*[:=]\s*([0-9]+)"))
             or 0,
             "requires_equipment": bool(
                 re.search(r"(?i)requires_equipment\s*[:=]\s*(true|yes|1)", rest)
@@ -1602,9 +1639,10 @@ def _validate_model_field(
             evidence_ids=[],
         )
         return None
-    if re.sub(r"\s+", " ", field_value.quote).strip().casefold() not in re.sub(
-        r"\s+", " ", page_text
-    ).strip().casefold():
+    if (
+        re.sub(r"\s+", " ", field_value.quote).strip().casefold()
+        not in re.sub(r"\s+", " ", page_text).strip().casefold()
+    ):
         state.issue(
             "invalid_evidence",
             f"Model field {label!r} quote cannot be matched on page {field_value.page}.",
@@ -1614,7 +1652,15 @@ def _validate_model_field(
             evidence_ids=[],
         )
         return None
-    if not value_supported_by_text(fact_type, field_value.value, field_value.value, field_value.quote):
+    source_quote = field_value.quote
+    if label.endswith(".unit_price"):
+        price_source = re.search(
+            r"(?i)(?:unit price|price per [a-z]+|priced at|at)\s*[:=]?\s*"
+            r"(?:[A-Z]{3}\s*|[$??]\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)",
+            source_quote,
+        )
+        source_quote = price_source.group(1) if price_source else ""
+    if not value_supported_by_text(fact_type, field_value.value, field_value.value, source_quote):
         state.issue(
             "invalid_evidence",
             f"Model field {label!r} value is not supported by its cited quote.",
@@ -1624,6 +1670,21 @@ def _validate_model_field(
             evidence_ids=[],
         )
         return None
+    if label.startswith("line["):
+        index, field_name = label.removeprefix("line[").split("].")
+        entity_type, entity_id = "quotation_line", f"{document.document_id}:L{index}"
+    else:
+        entity_type, entity_id, field_name = "quotation", document.document_id, label
+    state.proof(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        field_name=field_name,
+        value=field_value.value,
+        document=document,
+        page=field_value.page,
+        evidence_id=page_evidence_id(document.document_id, field_value.page),
+        quote=field_value.quote,
+    )
     return field_value.value.strip()
 
 
@@ -1637,6 +1698,7 @@ def _model_quotation(
         prompt_parts.append(f"\n--- PAGE {page.page_number} ---\n{page.text}")
     try:
         state.model_attempted = True
+        state.model_calls += 1
         result = extractor.extract(
             prompt="\n".join(prompt_parts),
             schema=ModelQuotationPayload,
@@ -1776,20 +1838,42 @@ def _model_quotation(
         state.model_failed = True
         return False
     key = quotation_id
+    if key in state.quotations and state.quotations[key]["document_id"] != document.document_id:
+        state.issue(
+            "contradictory_documents",
+            f"Quotation {key} occurs in multiple documents. Confirm the controlling version.",
+            document_id=document.document_id,
+            subject_id=key,
+            field_name="quotation_id",
+            missing=[f"controlling version of {key}"],
+            evidence_ids=[page_evidence_id(document.document_id, quotation.quotation_id.page)],
+        )
+        return False
+    for index, proof in enumerate(state.provenance):
+        if proof.entity_type == "quotation" and proof.entity_id == document.document_id:
+            state.provenance[index] = proof.model_copy(update={"entity_id": key})
+        elif proof.entity_type == "quotation_line" and proof.entity_id.startswith(
+            f"{document.document_id}:"
+        ):
+            state.provenance[index] = proof.model_copy(
+                update={"entity_id": f"{key}:{proof.entity_id.rsplit(':', 1)[1]}"}
+            )
+    existing = state.quotations.get(key, {})
     state.quotations[key] = {
+        **existing,
         "quotation_id": quotation_id,
-        "supplier_id": supplier_id or "",
-        "supplier_name": supplier_name,
-        "currency": currency or "",
-        "issued_date": issued_date or "",
-        "valid_until": "",
-        "delivery_weeks": delivery_weeks or "",
-        "tax_rate": "",
-        "tax_included": "",
-        "freight_cost": "",
-        "freight_included": "",
+        "supplier_id": supplier_id or existing.get("supplier_id", ""),
+        "supplier_name": existing.get("supplier_name") or supplier_name or "",
+        "currency": existing.get("currency") or currency or "",
+        "issued_date": existing.get("issued_date") or issued_date or "",
+        "valid_until": existing.get("valid_until", ""),
+        "delivery_weeks": existing.get("delivery_weeks") or delivery_weeks or "",
+        "tax_rate": existing.get("tax_rate", ""),
+        "tax_included": existing.get("tax_included", ""),
+        "freight_cost": existing.get("freight_cost", ""),
+        "freight_included": existing.get("freight_included", ""),
         "lines": lines,
-        "exclusions": [],
+        "exclusions": existing.get("exclusions", []),
         "document_id": document.document_id,
     }
     page_number = quotation.supplier_name.page
@@ -1908,16 +1992,30 @@ def _reconcile_and_build(
                 if supplied_line_id in rfq_line_by_id:
                     reconciled_id = supplied_line_id
                 elif rfq_lines and index <= len(rfq_lines):
-                    # Fall back to the requested line in the same position. A product
-                    # mismatch is reported below; the positional mapping is explicit,
-                    # not a silent substitution.
                     reconciled_id = rfq_lines[index - 1]["line_id"]
+                    state.issue(
+                        "contradictory_terms",
+                        f"Quotation {quotation_id} line {supplied_line_id} has no exact RFQ match.",
+                        document_id=quotation.get("document_id"),
+                        subject_id=f"{quotation_id}:{reconciled_id}",
+                        field_name="line_id",
+                        missing=["confirmed RFQ line mapping"],
+                    )
                 else:
                     reconciled_id = supplied_line_id or f"L{index}"
             if reconciled_id in used_line_ids:
                 reconciled_id = f"{reconciled_id}-{index}"
             used_line_ids.add(reconciled_id)
             line["line_id"] = reconciled_id
+            if reconciled_id != supplied_line_id:
+                for proof_index, proof in enumerate(state.provenance):
+                    if (
+                        proof.entity_type == "quotation_line"
+                        and proof.entity_id == f"{quotation_id}:{supplied_line_id}"
+                    ):
+                        state.provenance[proof_index] = proof.model_copy(
+                            update={"entity_id": f"{quotation_id}:{reconciled_id}"}
+                        )
             rfq_line = rfq_line_by_id.get(reconciled_id)
             if rfq_line is not None:
                 requested_product = _clean(rfq_line.get("product_code"))
@@ -1989,17 +2087,24 @@ def _reconcile_and_build(
         raw_supplier = _clean(submittal.get("supplier_id"))
         normalized = supplier_lookup.get(_normalize_name(raw_supplier), raw_supplier)
         submittal["supplier_id"] = normalized
-        if not submittal.get("quotation_id"):
-            match = next(
-                (
-                    quotation["quotation_id"]
-                    for quotation in state.quotations.values()
-                    if quotation["supplier_id"] == normalized
-                ),
-                "",
-            )
-            if match:
-                submittal["quotation_id"] = match
+        candidates = [
+            quotation["quotation_id"]
+            for quotation in state.quotations.values()
+            if quotation["supplier_id"] == normalized
+        ]
+        if submittal.get("quotation_id"):
+            if submittal["quotation_id"] not in candidates:
+                state.issue(
+                    "contradictory_documents",
+                    f"Submittal {submittal['submittal_id']} does not reference a quotation "
+                    f"belonging to supplier {normalized}.",
+                    subject_id=normalized,
+                    field_name="quotation_id",
+                    missing=["confirmed supplier and quotation association"],
+                )
+        else:
+            if len(candidates) == 1:
+                submittal["quotation_id"] = candidates[0]
             else:
                 state.issue(
                     "missing_field",
@@ -2070,13 +2175,22 @@ def _reconcile_and_build(
                     field_name="rfq_dates",
                     missing=["RFQ issue date and required on-site date"],
                 )
-            if issued is not None and required is not None:
+            rfq_currency = state.rfq.get("currency")
+            if not rfq_currency:
+                state.issue(
+                    "missing_field",
+                    "The RFQ does not state the evaluation currency.",
+                    severity=Severity.CRITICAL,
+                    field_name="currency",
+                    missing=["RFQ evaluation currency"],
+                )
+            if issued is not None and required is not None and rfq_currency:
                 rfq = RFQDocument(
                     rfq_id=state.rfq["rfq_id"],
                     project_name=state.rfq.get("project_name") or "Supplied procurement pack",
                     issued_date=issued,
                     required_on_site_date=required,
-                    currency=state.rfq.get("currency") or "USD",
+                    currency=rfq_currency,
                     line_items=[
                         RFQLineItem(
                             line_id=line["line_id"],
@@ -2161,7 +2275,9 @@ def _reconcile_and_build(
                     tax_included=tax_included,
                     delivery_weeks=delivery,
                     notes=quotation.get("notes", []),
-                    synthetic=all(document.synthetic for document in documents),
+                    synthetic=(
+                        bool(documents) and all(document.synthetic for document in documents)
+                    ),
                 )
             )
         except (ValidationError, KeyError) as exc:
@@ -2185,7 +2301,7 @@ def _reconcile_and_build(
             quotation_id=submittal.get("quotation_id") or "",
             submitted_date=_parse_date(submittal.get("submitted_date")),
             items=[SubmittalItem(**item) for item in submittal["items"]],
-            synthetic=all(document.synthetic for document in documents),
+            synthetic=(bool(documents) and all(document.synthetic for document in documents)),
         )
         for submittal in state.submittals.values()
         if submittal.get("quotation_id")
@@ -2207,8 +2323,10 @@ def _reconcile_and_build(
                 )
                 for task in state.schedule_tasks.values()
             ],
-            dependencies=[ScheduleDependency(**dependency) for dependency in state.schedule_dependencies],
-            synthetic=all(document.synthetic for document in documents),
+            dependencies=[
+                ScheduleDependency(**dependency) for dependency in state.schedule_dependencies
+            ],
+            synthetic=(bool(documents) and all(document.synthetic for document in documents)),
         )
     catalog = None
     if state.catalog_entries:
@@ -2229,7 +2347,7 @@ def _reconcile_and_build(
                 )
                 for entry in state.catalog_entries
             ],
-            synthetic=all(document.synthetic for document in documents),
+            synthetic=(bool(documents) and all(document.synthetic for document in documents)),
         )
 
     pack_currency = (
@@ -2272,7 +2390,7 @@ def _reconcile_and_build(
             "Pack built from supplied procurement documents. Values are extracted only "
             "when supported by document/page/table/row evidence."
         ),
-        synthetic=all(document.synthetic for document in documents),
+        synthetic=(bool(documents) and all(document.synthetic for document in documents)),
         currency=pack_currency,
         rfq=rfq,
         quotations=quotations,
@@ -2298,7 +2416,9 @@ def _reconcile_and_build(
             "extraction_provenance": [
                 record.model_dump(mode="json") for record in state.provenance
             ],
-            "user_supplied": not all(document.synthetic for document in documents),
+            "user_supplied": not (
+                bool(documents) and all(document.synthetic for document in documents)
+            ),
             "warning": (
                 "USER-SUPPLIED DOCUMENTS: extracted values are evidence-linked decision "
                 "support only. Missing or contradictory fields are escalated, not invented."
@@ -2306,7 +2426,64 @@ def _reconcile_and_build(
         },
     )
     pack = normalize_pack(pack_input)
+    sources = {record.evidence_id: record for record in pack.evidence}
+    linked = {}
+    for proof in state.provenance:
+        entity_id = proof.entity_id
+        evidence_id = None
+        if proof.entity_type == "quotation_line" and ":" in entity_id:
+            evidence_id = quote_line_evidence_id(*entity_id.rsplit(":", 1))
+        elif proof.entity_type == "quotation":
+            if proof.field == "delivery_weeks":
+                evidence_id = quote_delivery_evidence_id(entity_id)
+            elif proof.field in {"tax_rate", "tax_included"}:
+                evidence_id = quote_tax_evidence_id(entity_id)
+            elif proof.field in {"freight_cost", "freight_included"}:
+                evidence_id = quote_freight_evidence_id(entity_id)
+        elif proof.entity_type == "requirement":
+            evidence_id = requirement_evidence_id(entity_id)
+        elif proof.entity_type == "submittal_item" and ":" in entity_id:
+            evidence_id = submittal_item_evidence_id(*entity_id.rsplit(":", 1))
+        elif proof.entity_type == "schedule_task":
+            evidence_id = task_evidence_id(entity_id)
+        elif proof.entity_type == "catalog_entry" and catalog is not None:
+            evidence_id = catalog_evidence_id(catalog.catalog_id, entity_id)
+        elif proof.entity_type == "exclusion" and ":" in entity_id:
+            evidence_id = exclusion_evidence_id(*entity_id.rsplit(":", 1))
+        source = sources.get(proof.evidence_id)
+        if evidence_id in sources and source is not None:
+            linked[evidence_id] = {
+                "document_id": source.document_id,
+                "page": source.page,
+                "table_id": source.table_id,
+                "row_id": source.row_id,
+                "quote": (source.content if source.table_id else proof.quote or source.quote),
+                "source_path": source.source_path,
+                "synthetic": source.synthetic,
+            }
+    pack.evidence = [
+        record.model_copy(update=linked[record.evidence_id])
+        if record.evidence_id in linked
+        else record
+        for record in pack.evidence
+    ]
     return pack, issues, summary
+
+
+def extraction_issues(pack: ProcurementPack) -> list[ExtractionIssue]:
+    """Read validated diagnostic records for document-derived packs."""
+    raw_issues = pack.metadata.get("extraction_issues")
+    if pack.metadata.get("source_mode") != "uploaded_documents" or not isinstance(raw_issues, list):
+        return []
+    issues = []
+    for item in raw_issues:
+        try:
+            issues.append(ExtractionIssue.model_validate(item))
+        except ValidationError:
+            issues.append(
+                ExtractionIssue(code="invalid_evidence", message="Invalid extraction diagnostic.")
+            )
+    return issues
 
 
 def _try_model_assist(
@@ -2325,8 +2502,7 @@ def _try_model_assist(
         if document_type != "supplier_quotation":
             continue
         has_lines = any(
-            quotation.get("document_id") == document.document_id
-            and quotation.get("lines")
+            quotation.get("document_id") == document.document_id and quotation.get("lines")
             for quotation in state.quotations.values()
         )
         if has_lines:
@@ -2358,6 +2534,7 @@ def build_pack_from_documents(
         A validated pack plus explicit extraction issues and field provenance. The
         status is ``insufficient_evidence`` whenever a blocking issue exists.
     """
+    timer = Stopwatch()
     state = _State()
     state.documents_seen = [document.document_id for document in documents]
     resolved_settings = settings or get_settings()
@@ -2369,9 +2546,7 @@ def build_pack_from_documents(
                 for table in page.tables:
                     handled = False
                     if document_type == "supplier_quotation":
-                        handled = _extract_quotation_table(
-                            state, document, page.page_number, table
-                        )
+                        handled = _extract_quotation_table(state, document, page.page_number, table)
                         if handled:
                             handled_types.add("quotation")
                     elif document_type == "rfq":
@@ -2385,25 +2560,17 @@ def build_pack_from_documents(
                         if handled:
                             handled_types.add("requirement")
                     elif document_type == "supplier_submittal":
-                        handled = _extract_submittal_table(
-                            state, document, page.page_number, table
-                        )
+                        handled = _extract_submittal_table(state, document, page.page_number, table)
                         if handled:
                             handled_types.add("submittal")
                     elif document_type in {"project_schedule", "schedule"}:
-                        handled = _extract_schedule_table(
-                            state, document, page.page_number, table
-                        )
+                        handled = _extract_schedule_table(state, document, page.page_number, table)
                         if handled:
                             handled_types.add("schedule")
                     elif document_type == "excluded_scope":
-                        handled = _extract_exclusion_table(
-                            state, document, page.page_number, table
-                        )
+                        handled = _extract_exclusion_table(state, document, page.page_number, table)
                     elif document_type == "product_catalog":
-                        handled = _extract_catalog_table(
-                            state, document, page.page_number, table
-                        )
+                        handled = _extract_catalog_table(state, document, page.page_number, table)
                     if handled:
                         continue
                     # Type-agnostic fallbacks for tables with recognizable headers.
@@ -2464,6 +2631,32 @@ def build_pack_from_documents(
         pack, issues, summary = _reconcile_and_build(
             state, documents, pack_id=resolved_pack_id, title=title
         )
+        if state.model_attempted:
+            usage = {
+                name: sum(getattr(record, name) for record in state.model_records)
+                if len(state.model_records) == state.model_calls
+                and all(getattr(record, name) is not None for record in state.model_records)
+                else None
+                for name in ("input_tokens", "output_tokens")
+            }
+            telemetry = model_telemetry(
+                model=state.model_records[0].model
+                if state.model_records
+                else resolved_settings.gemini_model,
+                prompt_version=PROMPT_VERSION,
+                latency_ms=timer.elapsed_ms(),
+                input_tokens=usage["input_tokens"],
+                output_tokens=usage["output_tokens"],
+                input_cost_per_million_usd=resolved_settings.gemini_input_cost_per_million_usd,
+                output_cost_per_million_usd=resolved_settings.gemini_output_cost_per_million_usd,
+                model_calls=state.model_calls,
+                model_succeeded=state.model_succeeded,
+                model_failed=state.model_failed,
+                validation_outcome=ValidationOutcome.FAILED
+                if state.model_failed
+                else ValidationOutcome.PASSED,
+            )
+            pack.metadata["extraction_telemetry"] = telemetry.model_dump(mode="json")
         return PackBuildResult(
             status="ok" if summary["status"] == "ok" else "insufficient_evidence",
             pack=pack,
@@ -2488,9 +2681,7 @@ def build_pack_from_documents(
                 documents=documents,
                 metadata={
                     "source_mode": "uploaded_documents",
-                    "extraction_issues": [
-                        issue.model_dump(mode="json") for issue in state.issues
-                    ],
+                    "extraction_issues": [issue.model_dump(mode="json") for issue in state.issues],
                     "extraction_summary": {"status": "insufficient_evidence"},
                 },
             )
