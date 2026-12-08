@@ -39,6 +39,7 @@ class PackManifest(StrictModel):
     currency: str = "USD"
     files: dict[str, str] = Field(default_factory=dict)
     projects: list[str] = Field(default_factory=list)
+    build_from_documents: bool = False
 
 
 _COMPONENT_MODELS: dict[str, type[BaseModel]] = {
@@ -116,6 +117,41 @@ def load_pack_from_dir(pack_dir: str | Path) -> ProcurementPack:
     components: dict[str, Any] = {}
     for name, file_name in manifest.files.items():
         components[name] = _validate_component(name, _read_json(resolved / file_name))
+
+    if manifest.build_from_documents:
+        documents = components.get("documents", [])
+        if not documents:
+            raise DatasetError(
+                "manifest requests document extraction but supplies no documents",
+                details={"path": str(manifest_path)},
+            )
+        from procureguard.services.pack_builder import build_pack_from_documents
+
+        build = build_pack_from_documents(
+            documents,
+            pack_id=manifest.pack_id,
+            title=manifest.title,
+        )
+        pack = build.pack
+        pack.metadata.update(
+            {
+                "dataset_id": manifest.dataset_id,
+                "classification": manifest.classification,
+                "manifest_path": str(manifest_path),
+                "projects": manifest.projects,
+                "source_mode": "bundled_documents",
+                "extraction_status": build.status,
+                "extraction_summary": build.summary,
+                "extraction_issues": [
+                    issue.model_dump(mode="json") for issue in build.issues
+                ],
+                "warning": (
+                    "SYNTHETIC DATA: all vendors, product identifiers, prices, and dates "
+                    "are fictional and must not be treated as real supplier data."
+                ),
+            }
+        )
+        return pack
 
     try:
         pack_input = ProcurementPackInput(

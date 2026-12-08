@@ -1,0 +1,247 @@
+[
+  {
+    "document_id": "DOC-RFQ-101",
+    "document_type": "rfq",
+    "title": "Synthetic RFQ SYN-RFQ-2026-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "ProcureGuard Synthetic Data Center Electrical Procurement - RFQ SYN-RFQ-2026-101\nProject: Aurora-9 Data Center Electrical Package (Synthetic)\nIssued date: 2026-12-01\nRequired on site date: 2027-03-15\nCurrency: USD\nClause 1: Supplier shall provide all equipment listed in this RFQ.\nLine 1: UPS module, quantity 4, unit ea, product SYN-UPS-500.\nLine 2: Dry-type transformer, quantity 2, unit ea, product SYN-XFMR-2500.\nLine 3: Automatic transfer switch, quantity 2, unit ea, product SYN-ATS-4000.\nLine 4: MV switchgear lineup, quantity 1, unit lot, product SYN-SWGR-MV.\nClause 2: All equipment shall be delivered to site by the required on site date.\nSYNTHETIC DOCUMENT: all names, identifiers, and dates are fictional.\n",
+        "tables": [
+          {
+            "table_id": "RFQ-LINES",
+            "caption": "Requested line items",
+            "headers": [
+              "line_id",
+              "description",
+              "quantity",
+              "unit",
+              "product_code"
+            ],
+            "rows": [
+              [
+                "RFQ-01",
+                "UPS module",
+                "4",
+                "ea",
+                "SYN-UPS-500"
+              ],
+              [
+                "RFQ-02",
+                "Dry-type transformer",
+                "2",
+                "ea",
+                "SYN-XFMR-2500"
+              ],
+              [
+                "RFQ-03",
+                "Automatic transfer switch",
+                "2",
+                "ea",
+                "SYN-ATS-4000"
+              ],
+              [
+                "RFQ-04",
+                "MV switchgear lineup",
+                "1",
+                "lot",
+                "SYN-SWGR-MV"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SPEC-101",
+    "document_type": "technical_specification",
+    "title": "Synthetic Technical Specification - Data Center Electrical",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Technical Specification - Synthetic Data Center Electrical Package\nRQ-01: UPS module rating shall be at least 500 kVA. Expected value: 500 kVA. Mandatory.\nRQ-02: UPS efficiency shall be at least 96 percent. Expected value: 96 percent. Mandatory.\nRQ-03: Transformer rating shall be 2500 kVA. Expected value: 2500 kVA. Mandatory.\nRQ-04: Transformer impedance shall be 5.75 percent with tolerance 0.25 percent. Expected value: 5.75 percent. Mandatory.\nRQ-05: ATS transfer time shall be no more than 100 ms. Expected value: 100 ms. Mandatory.\nRQ-06: MV switchgear shall comply with UL 1558. Expected value: UL 1558. Mandatory.\nRQ-07: Seismic certification shall comply with IBC 2021. Expected value: IBC 2021. Mandatory.\nRQ-08: Delivery lead time shall be no more than 20 weeks. Expected value: 20 weeks. Mandatory.\nRQ-09: Warranty shall be at least 24 months. Expected value: 24 months. Non-mandatory.\nSYNTHETIC DOCUMENT.\n",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-ATLAS-101",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-ATLAS-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Atlas Grid Systems (Synthetic)\nQuotation: SQ-ATLAS-101\nSupplier: Atlas Grid Systems\nSupplier ID: SUP-ATLAS\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-500 quantity 4 unit ea unit price USD 42,000.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 96,000.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 57,500.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price USD 240,000.00\nDelivery: 18 weeks\nTax rate: 8.25 percent percent\nClause: Freight included; seismic anchoring excluded at estimated cost USD 12,000.00.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-BEACON-101",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-BEACON-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Beacon Power Works (Synthetic)\nQuotation: SQ-BEACON-101\nSupplier: Beacon Power Works\nSupplier ID: SUP-BEACON\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-500 quantity 4 unit ea unit price USD 39,500.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 91,000.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 52,000.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price USD 250,000.00\nDelivery: 26 weeks\nTax rate: 6.5 percent percent\nClause: Freight included; commissioning excluded at estimated cost USD 8,000.00.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-QUOTE-COBALT-101",
+    "document_type": "supplier_quotation",
+    "title": "Synthetic Quotation SQ-COBALT-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Quotation - Cobalt Electric Supply (Synthetic)\nQuotation: SQ-COBALT-101\nSupplier: Cobalt Electric Supply\nSupplier ID: SUP-COBALT\nIssued date: 2026-12-01\nCurrency: USD\nLine 1 product SYN-UPS-500 quantity 4 unit ea unit price USD 45,000.00\nLine 2 product SYN-XFMR-2500 quantity 2 unit ea unit price USD 101,500.00\nLine 3 product SYN-ATS-4000 quantity 2 unit ea unit price USD 61,000.00\nLine 4 product SYN-SWGR-MV quantity 1 unit lot unit price USD 255,000.00\nDelivery: 14 weeks\nTax rate: 7 percent percent\nClause: Complete scope; freight included; no exclusions.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SUBMITTAL-ATLAS-101",
+    "document_type": "supplier_submittal",
+    "title": "Synthetic Supplier Submittal SUB-ATLAS-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Submittal - Atlas Grid Systems (Synthetic)\nSubmittal: SUB-ATLAS-101\nSupplier: Atlas Grid Systems\nSupplier ID: SUP-ATLAS\nQuotation: SQ-ATLAS-101\nSubmitted date: 2026-12-05\nRQ-01: Offered value: 500 kVA. Product: SYN-UPS-500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-02: Offered value: 96.5 percent. Product: SYN-UPS-500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-03: Offered value: 2500 kVA. Product: SYN-XFMR-2500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-04: Offered value: 5.80 percent. Product: SYN-XFMR-2500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-05: Offered value: 95 ms. Product: SYN-ATS-4000. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-06: Offered value: UL 1558. Product: SYN-SWGR-MV. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-07: Offered value: IBC 2021. Product: SYN-SWGR-MV. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-08: Offered value: 18 weeks. Product: SYN-UPS-500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nRQ-09: Offered value: 24 months. Product: SYN-UPS-500. Manufacturer: Atlas Grid Systems. Documentation attached: yes.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SUBMITTAL-BEACON-101",
+    "document_type": "supplier_submittal",
+    "title": "Synthetic Supplier Submittal SUB-BEACON-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Submittal - Beacon Power Works (Synthetic)\nSubmittal: SUB-BEACON-101\nSupplier: Beacon Power Works\nSupplier ID: SUP-BEACON\nQuotation: SQ-BEACON-101\nSubmitted date: 2026-12-05\nRQ-01: Offered value: 500 kVA. Product: SYN-UPS-500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-02: Offered value: 96.4 percent. Product: SYN-UPS-500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-03: Offered value: 2500 kVA. Product: SYN-XFMR-2500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-04: Offered value: 5.79 percent. Product: SYN-XFMR-2500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-05: Offered value: 98 ms. Product: SYN-ATS-4000. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-06: Offered value: UL 1558. Product: SYN-SWGR-MV. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-07: Offered value: IBC 2021. Product: SYN-SWGR-MV. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-08: Offered value: 26 weeks. Product: SYN-UPS-500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nRQ-09: Offered value: 24 months. Product: SYN-UPS-500. Manufacturer: Beacon Power Works. Documentation attached: yes.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SUBMITTAL-COBALT-101",
+    "document_type": "supplier_submittal",
+    "title": "Synthetic Supplier Submittal SUB-COBALT-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Supplier Submittal - Cobalt Electric Supply (Synthetic)\nSubmittal: SUB-COBALT-101\nSupplier: Cobalt Electric Supply\nSupplier ID: SUP-COBALT\nQuotation: SQ-COBALT-101\nSubmitted date: 2026-12-05\nRQ-01: Offered value: 550 kVA. Product: SYN-UPS-500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-02: Offered value: 97.0 percent. Product: SYN-UPS-500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-03: Offered value: 2500 kVA. Product: SYN-XFMR-2500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-04: Offered value: 5.75 percent. Product: SYN-XFMR-2500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-05: Offered value: 92 ms. Product: SYN-ATS-4000. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-06: Offered value: UL 1558. Product: SYN-SWGR-MV. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-07: Offered value: IBC 2021. Product: SYN-SWGR-MV. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-08: Offered value: 14 weeks. Product: SYN-UPS-500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nRQ-09: Offered value: 36 months. Product: SYN-UPS-500. Manufacturer: Cobalt Electric Supply. Documentation attached: yes.\nSYNTHETIC DOCUMENT.",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-SCHEDULE-101",
+    "document_type": "project_schedule",
+    "title": "Synthetic Project Schedule SCH-AURORA-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Project Schedule - Aurora-9 Data Center Electrical Package (Synthetic)\nSchedule: SCH-AURORA-101\nTask T-PROC: Procure electrical equipment; required_on_site_date=2027-03-15; duration_days=0; requires_equipment=true\nTask T-INSTALL: Install electrical equipment; required_on_site_date=2027-03-25; duration_days=5\nTask T-COMMISSION: Commission electrical systems; required_on_site_date=2027-04-10; duration_days=5\nDependency D1: T-PROC -> T-INSTALL lag=0\nDependency D2: T-INSTALL -> T-COMMISSION lag=0\nSYNTHETIC DOCUMENT.\n",
+        "tables": []
+      }
+    ]
+  },
+  {
+    "document_id": "DOC-CATALOG-101",
+    "document_type": "product_catalog",
+    "title": "Synthetic Product Catalog CAT-AURORA-101",
+    "synthetic": true,
+    "metadata": {
+      "classification": "SYNTHETIC"
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "text": "Product Catalog - Aurora-9 (Synthetic)\nSYNTHETIC DOCUMENT.",
+        "tables": [
+          {
+            "table_id": "CATALOG-ROWS",
+            "caption": "Synthetic catalog entries",
+            "headers": [
+              "catalog_id",
+              "product_code",
+              "manufacturer",
+              "category",
+              "description",
+              "rating_kva",
+              "efficiency_percent",
+              "unit",
+              "reference_price",
+              "currency"
+            ],
+            "rows": [
+              [
+                "CAT-AURORA-101",
+                "SYN-UPS-500",
+                "Aurora Power Systems (Synthetic)",
+                "ups",
+                "500 kVA modular UPS",
+                "500",
+                "96.5",
+                "ea",
+                "43800.00",
+                "USD"
+              ],
+              [
+                "CAT-AURORA-101",
+                "SYN-XFMR-2500",
+                "Aurora Power Systems (Synthetic)",
+                "transformer",
+                "2500 kVA dry-type transformer",
+                "2500",
+                "",
+                "ea",
+                "96000.00",
+                "USD"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

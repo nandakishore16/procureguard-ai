@@ -16,10 +16,15 @@ from procureguard.core.errors import AgentInputError, ErrorCode
 from procureguard.persistence.repository import ProcurementRepository
 from procureguard.schemas.common import AgentName
 from procureguard.schemas.envelope import AgentResult
-from procureguard.schemas.procurement import ProcurementPack, ProcurementPackInput
+from procureguard.schemas.procurement import (
+    ProcurementDocument,
+    ProcurementPack,
+    ProcurementPackInput,
+)
 from procureguard.services.agent_runtime import build_request
 from procureguard.services.dataset import load_dataset_pack
 from procureguard.services.evidence import normalize_pack
+from procureguard.services.pack_builder import build_pack_from_documents
 from procureguard.services.workflow import run_workflow
 
 _RUNNERS = {
@@ -47,12 +52,31 @@ def resolve_pack(
     pack: ProcurementPackInput | dict[str, Any] | None,
     *,
     dataset_id: str = "dc-electrical-01",
+    documents: list[ProcurementDocument] | None = None,
     settings: Settings,
 ) -> ProcurementPack:
-    """Resolve a supplied pack or a safely named bundled dataset."""
+    """Resolve a supplied pack, extracted document pack, or bundled dataset.
+
+    Exactly one source is used. A supplied structured ``pack`` takes precedence, then
+    supplied ``documents`` are extracted and reconciled into a pack, then a safely
+    named bundled dataset is loaded. Supplying both a pack and documents is rejected
+    rather than silently preferring one.
+    """
+    if pack is not None and documents:
+        raise AgentInputError(
+            "provide either a structured pack or documents, not both",
+            details={"pack_id": getattr(pack, "pack_id", None), "document_count": len(documents)},
+            code=ErrorCode.AGENT_INPUT_INVALID,
+        )
     if pack is not None:
         parsed = ProcurementPackInput.model_validate(pack) if isinstance(pack, dict) else pack
         return normalize_pack(parsed)
+    if documents:
+        return build_pack_from_documents(
+            documents,
+            pack_id=f"pack-documents-{uuid4().hex[:8]}",
+            title="Extracted procurement document pack",
+        ).pack
     return load_dataset_pack(dataset_id, root=settings.datasets_dir)
 
 

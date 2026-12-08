@@ -33,7 +33,7 @@ from procureguard.persistence.repository import (
 )
 from procureguard.schemas.common import SCHEMA_VERSION, AgentName
 from procureguard.schemas.envelope import AgentResult, ErrorEnvelope
-from procureguard.schemas.procurement import ProcurementPackInput
+from procureguard.schemas.procurement import ProcurementDocument, ProcurementPackInput
 from procureguard.services.invocation import invoke_agent, new_run_id, resolve_pack
 from procureguard.services.workflow import run_workflow
 
@@ -227,7 +227,8 @@ def create_mcp_server(
         agent_name: AgentName,
         pack: ProcurementPackInput | None,
         dataset_id: str,
-        run_id: str | None,
+        documents: list[ProcurementDocument] | None = None,
+        run_id: str | None = None,
         parameters: dict[str, Any] | None,
         specialist_results: list[AgentResult] | None = None,
         use_model: bool | None = None,
@@ -236,7 +237,12 @@ def create_mcp_server(
             params = _validate_parameters(parameters)
             if use_model is not None:
                 params["use_model"] = use_model
-            resolved_pack = resolve_pack(pack, dataset_id=dataset_id, settings=resolved)
+            resolved_pack = resolve_pack(
+                pack,
+                dataset_id=dataset_id,
+                documents=documents,
+                settings=resolved,
+            )
             resolved_run_id = _resolve_run_id(run_id)
             dependencies = _validate_governance_dependencies(agent_name, specialist_results)
             result = invoke_agent(
@@ -255,6 +261,7 @@ def create_mcp_server(
     @server.tool
     def parse_procurement_documents(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -272,6 +279,7 @@ def create_mcp_server(
             agent_name=AgentName.DOCUMENT_INTELLIGENCE,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
             use_model=use_model,
@@ -280,6 +288,7 @@ def create_mcp_server(
     @server.tool
     def level_supplier_bids(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -294,6 +303,7 @@ def create_mcp_server(
             agent_name=AgentName.BID_LEVELING,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
         )
@@ -301,6 +311,7 @@ def create_mcp_server(
     @server.tool
     def check_spec_compliance(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -315,6 +326,7 @@ def create_mcp_server(
             agent_name=AgentName.COMPLIANCE,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
         )
@@ -322,6 +334,7 @@ def create_mcp_server(
     @server.tool
     def assess_delivery_risk(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -336,6 +349,7 @@ def create_mcp_server(
             agent_name=AgentName.SCHEDULE_RISK,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
         )
@@ -343,6 +357,7 @@ def create_mcp_server(
     @server.tool
     def discover_product_alternatives(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -357,6 +372,7 @@ def create_mcp_server(
             agent_name=AgentName.PRODUCT_DISCOVERY,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
         )
@@ -364,6 +380,7 @@ def create_mcp_server(
     @server.tool
     def review_procurement_decision(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -380,6 +397,7 @@ def create_mcp_server(
             agent_name=AgentName.GOVERNANCE,
             pack=pack,
             dataset_id=dataset_id,
+            documents=documents,
             run_id=run_id,
             parameters=parameters,
             specialist_results=specialist_results,
@@ -388,6 +406,7 @@ def create_mcp_server(
     @server.tool
     def run_procurement_assessment(
         pack: ProcurementPackInput | None = None,
+        documents: list[ProcurementDocument] | None = None,
         dataset_id: str = "dc-electrical-01",
         run_id: str | None = None,
         parameters: dict[str, Any] | None = None,
@@ -400,7 +419,12 @@ def create_mcp_server(
         """
         try:
             params = _validate_parameters(parameters)
-            resolved_pack = resolve_pack(pack, dataset_id=dataset_id, settings=resolved)
+            resolved_pack = resolve_pack(
+                pack,
+                dataset_id=dataset_id,
+                documents=documents,
+                settings=resolved,
+            )
             resolved_run_id = _resolve_run_id(run_id)
             result = run_workflow(
                 resolved_pack,

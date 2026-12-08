@@ -59,12 +59,18 @@ class ProcurementDocument(StrictModel):
 
 
 class RFQLineItem(StrictModel):
-    """A requested equipment line in the RFQ."""
+    """A requested equipment line in the RFQ.
+
+    ``product_code`` is optional and preserved only when the supplied document
+    states it. It is used to reconcile a supplier's quoted line with the requested
+    line without inventing an identifier.
+    """
 
     line_id: str = Field(min_length=1)
     description: str = Field(min_length=1)
     quantity: Quantity = Field(gt=Decimal("0"))
     unit: str = Field(min_length=1)
+    product_code: str | None = None
     required_specs: list[str] = Field(default_factory=list)
 
 

@@ -16,15 +16,17 @@ from procureguard.services.dataset import list_synthetic_datasets, load_dataset_
 from procureguard.services.evidence import normalize_pack
 from procureguard.services.ingestion import ingest_file
 from procureguard.services.invocation import new_run_id
+from procureguard.services.pack_builder import build_pack_from_documents
 from procureguard.services.workflow import run_workflow
 from procureguard.ui.evaluation import run_evaluation_suite
 
 SYNTHETIC_NOTICE = "SYNTHETIC/DEMO DATA: This bundled dataset is fictional and labeled synthetic. Not real supplier or project data."
 USER_NOTICE = "USER-SUPPLIED DATA: This content was provided by the user. Read-only decision support only; not a procurement transaction."
 UPLOAD_NOTICE = (
-    "UPLOADED DOCUMENTS INGESTED (NOT A COMPLETE PROCUREMENT PACK). "
-    "Documents were parsed for evidence, but RFQ/quotations/requirements/schedule may be missing; "
-    "the assessment will escalate missing evidence instead of guessing."
+    "UPLOADED DOCUMENTS EXTRACTED INTO A PROCUREMENT PACK. "
+    "RFQ, quotation, requirement, submittal, and schedule facts are accepted only when "
+    "document evidence supports them. Missing or contradictory facts are escalated; no "
+    "synthetic values are substituted."
 )
 
 
@@ -82,6 +84,78 @@ def _result_to_report(
     }
 
 
+def _ingest_uploaded_files(
+    uploaded_files: list[Any] | None, settings: Settings, run_id: str
+) -> list[Any]:
+    """Copy uploaded files to the local artifacts folder and ingest them read-only."""
+    docs = []
+    for f in uploaded_files or []:
+        path = Path(f.name if hasattr(f, "name") else str(f))
+        data = path.read_bytes()
+        stored = Path(settings.artifacts_dir) / "uploads" / f"ui-{run_id[:8]}-{path.name}"
+        stored.parent.mkdir(parents=True, exist_ok=True)
+        stored.write_bytes(data)
+        docs.append(
+            ingest_file(
+                stored,
+                synthetic=False,
+                max_bytes=settings.max_upload_mb * 1024 * 1024,
+            )
+        )
+    return docs
+
+
+def preview_uploaded_documents(
+    uploaded_files: list[Any] | None, settings: Settings | None = None
+) -> tuple[str, str]:
+    """Build and preview a pack from uploaded documents without running the graph."""
+    s, _ = _settings_repo(settings)
+    if not uploaded_files:
+        return "{}", "Select at least one document before previewing extraction."
+    run_id = new_run_id()
+    try:
+        docs = _ingest_uploaded_files(uploaded_files, s, run_id)
+        build = build_pack_from_documents(
+            docs,
+            pack_id=f"upload-preview-{run_id[:8]}",
+            title="Uploaded document pack (extraction preview)",
+        )
+        preview = {
+            "status": build.status,
+            "summary": build.summary,
+            "blocking_issues": [
+                issue.model_dump(mode="json") for issue in build.issues if issue.blocking
+            ],
+            "issues": [issue.model_dump(mode="json") for issue in build.issues],
+            "missing_information": sorted(
+                {
+                    item
+                    for issue in build.issues
+                    for item in issue.missing_evidence
+                    if item
+                }
+            ),
+            "documents": [document.document_id for document in build.pack.documents],
+            "rfq_lines": len(build.pack.rfq.line_items) if build.pack.rfq else 0,
+            "quotations": len(build.pack.quotations),
+            "requirements": len(build.pack.technical_requirements),
+            "submittals": len(build.pack.submittals),
+            "schedule_tasks": len(build.pack.schedule.tasks) if build.pack.schedule else 0,
+            "catalog_entries": len(build.pack.catalog.entries) if build.pack.catalog else 0,
+        }
+        notice = (
+            UPLOAD_NOTICE
+            if build.status == "ok"
+            else "UPLOADED DOCUMENTS ARE INSUFFICIENT FOR A COMPLETE ASSESSMENT. "
+            "Review the missing information; the workflow will fail closed instead of guessing."
+        )
+        return json.dumps(preview, indent=2, default=str), notice
+    except Exception as exc:
+        return json.dumps({"error": f"{type(exc).__name__}: {exc}"}, indent=2), (
+            "Document extraction failed safely; no pack was produced."
+        )
+
+
 def run_ui_assessment(
     dataset_id: str,
     custom_json: str,
@@ -110,25 +184,21 @@ def run_ui_assessment(
             source_notice = SYNTHETIC_NOTICE if pack.synthetic else USER_NOTICE
             evidence_map = _evidence_map_for_pack(pack)
         elif uploaded_files:
-            docs = []
-            for f in uploaded_files:
-                path = Path(f.name if hasattr(f, "name") else str(f))
-                # copy to safe artifacts upload location before ingestion
-                data = path.read_bytes()
-                stored = Path(s.artifacts_dir) / "uploads" / f"ui-{run_id[:8]}-{path.name}"
-                stored.parent.mkdir(parents=True, exist_ok=True)
-                stored.write_bytes(data)
-                doc = ingest_file(stored, synthetic=False, max_bytes=s.max_upload_mb * 1024 * 1024)
-                docs.append(doc)
-            pack = normalize_pack(
-                ProcurementPackInput(
-                    pack_id=f"upload-{run_id[:8]}",
-                    title="Uploaded document pack (incomplete - structured procurement data required for full assessment)",
-                    synthetic=False,
-                    documents=docs,
-                )
+            docs = _ingest_uploaded_files(uploaded_files, s, run_id)
+            build = build_pack_from_documents(
+                docs,
+                pack_id=f"upload-{run_id[:8]}",
+                title="Uploaded document pack",
             )
-            source_notice = UPLOAD_NOTICE
+            pack = build.pack
+            blocking = [issue for issue in build.issues if issue.blocking]
+            source_notice = (
+                UPLOAD_NOTICE
+                if build.status == "ok"
+                else "UPLOADED DOCUMENTS ARE INSUFFICIENT FOR A COMPLETE ASSESSMENT. "
+                f"{len(blocking)} blocking extraction issue(s) were found; the workflow "
+                "will fail closed and list the missing information."
+            )
             evidence_map = _evidence_map_for_pack(pack)
         else:
             pack = load_dataset_pack(dataset_id or "dc-electrical-01", root=s.datasets_dir)
@@ -589,7 +659,7 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                     "### Run procurement assessment\n"
                     "- **Synthetic dataset:** labeled demo pack bundled in the repo (safe to run).\n"
                     "- **Custom procurement pack JSON:** provide a full, schema-valid procurement pack (RFQ/quotations/requirements/schedule as needed). This is the supported way to run a complete custom assessment.\n"
-                    "- **Document evidence upload:** ingests PDF/CSV/XLSX/JSON/text as evidence for inspection/extraction. **Not automatically converted into a complete procurement pack.** Missing structured fields will produce escalations.\n"
+                    "- **Document upload (supported path):** upload a procurement pack as PDF/CSV/XLSX/JSON/text. RFQ lines, prices, requirements, submittals, schedule tasks, and catalog entries are extracted with page/table/row evidence and reconciled into a validated pack. Missing or contradictory facts escalate instead of being invented.\n"
                     f"- **Gemini-assisted mode:** {gemini_status}. No credentials are shown."
                 )
                 with gr.Row():
@@ -616,8 +686,13 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
                     language="json",
                 )
                 upload = gr.File(
-                    label="Upload procurement documents (PDF/CSV/XLSX/JSON/text). Ingested only; not auto-treated as complete pack.",
+                    label="Upload procurement documents (PDF/CSV/XLSX/JSON/text). Extracted into a validated pack; incomplete packs are rejected.",
                     file_count="multiple",
+                )
+                preview_btn = gr.Button("Preview extraction / missing information")
+                extraction_preview = gr.Code(
+                    label="Extraction preview (status, issues, and missing information)",
+                    language="json",
                 )
                 run_btn = gr.Button("Run LangGraph assessment", variant="primary")
                 summary = gr.Textbox(label="Assessment summary", lines=8)
@@ -720,6 +795,12 @@ def build_demo(settings: Settings | None = None) -> gr.Blocks:
             fn=lambda ds: _load_dataset_preview(ds, s),
             inputs=[dataset],
             outputs=[dataset_preview, notice],
+        )
+
+        preview_btn.click(
+            fn=lambda up: preview_uploaded_documents(up, s),
+            inputs=[upload],
+            outputs=[extraction_preview, notice],
         )
 
         run_btn.click(

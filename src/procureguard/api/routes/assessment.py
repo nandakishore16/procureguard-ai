@@ -32,7 +32,12 @@ async def create_assessment(
     repository: ProcurementRepository = Depends(get_repository),
 ) -> AgentResult:
     """Run and persist a complete assessment."""
-    pack = resolve_pack(payload.pack, dataset_id=payload.dataset_id, settings=settings)
+    pack = resolve_pack(
+        payload.pack,
+        dataset_id=payload.dataset_id,
+        documents=payload.documents or None,
+        settings=settings,
+    )
     return invoke_agent(
         AgentName.WORKFLOW,
         pack=pack,
@@ -65,7 +70,12 @@ async def invoke_specialist(
             details={"agent_name": agent_name.value},
             code=ErrorCode.AGENT_INPUT_INVALID,
         )
-    pack = resolve_pack(payload.pack, dataset_id=payload.dataset_id, settings=settings)
+    pack = resolve_pack(
+        payload.pack,
+        dataset_id=payload.dataset_id,
+        documents=payload.documents or None,
+        settings=settings,
+    )
     return invoke_agent(
         agent_name,
         pack=pack,

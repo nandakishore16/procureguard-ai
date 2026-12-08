@@ -34,28 +34,38 @@ class DatasetListResponse(StrictModel):
 
 
 class AssessmentRequest(StrictModel):
-    """Request a full assessment from a supplied pack or a bundled dataset."""
+    """Request a full assessment from a pack, documents, or a bundled dataset."""
 
     pack: ProcurementPackInput | None = None
+    documents: list[ProcurementDocument] = Field(default_factory=list)
     dataset_id: str = "dc-electrical-01"
     run_id: str | None = Field(default=None, min_length=1, max_length=128)
     parameters: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _require_a_source(self) -> AssessmentRequest:
-        if self.pack is None and not self.dataset_id.strip():
-            raise ValueError("provide either a pack or a dataset_id")
+        if self.pack is not None and self.documents:
+            raise ValueError("provide either a pack or documents, not both")
+        if self.pack is None and not self.documents and not self.dataset_id.strip():
+            raise ValueError("provide a pack, documents, or a dataset_id")
         return self
 
 
 class AgentInvocationRequest(StrictModel):
-    """Invoke one specialist independently."""
+    """Invoke one specialist independently from a pack, documents, or a dataset."""
 
     pack: ProcurementPackInput | None = None
+    documents: list[ProcurementDocument] = Field(default_factory=list)
     dataset_id: str = "dc-electrical-01"
     run_id: str | None = Field(default=None, min_length=1, max_length=128)
     parameters: dict[str, Any] = Field(default_factory=dict)
     specialist_results: list[AgentResult] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _require_a_source(self) -> AgentInvocationRequest:
+        if self.pack is not None and self.documents:
+            raise ValueError("provide either a pack or documents, not both")
+        return self
 
 
 class RunRecord(StrictModel):

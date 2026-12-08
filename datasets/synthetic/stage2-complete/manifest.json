@@ -1,0 +1,16 @@
+{
+  "dataset_id": "stage2-complete",
+  "pack_id": "pack-stage2-complete",
+  "title": "Stage 2 synthetic document pack (complete)",
+  "description": "Synthetic RFQ, specification, three quotations, three submittals, schedule, and catalog supplied only as documents. The application extracts and reconciles a validated pack. All names, identifiers, prices, and dates are fictional.",
+  "synthetic": true,
+  "classification": "SYNTHETIC",
+  "currency": "USD",
+  "files": {
+    "documents": "documents.json"
+  },
+  "projects": [
+    "Aurora-9 Data Center Electrical Package (Synthetic)"
+  ],
+  "build_from_documents": true
+}
