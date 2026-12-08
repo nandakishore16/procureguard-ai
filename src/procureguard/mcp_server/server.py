@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+from decimal import Decimal
 from typing import Any, NoReturn
 
 from fastmcp import FastMCP
@@ -90,12 +92,92 @@ def _result_envelope(tool: str, result: AgentResult, *, persisted: bool) -> dict
 
 
 def _resolve_run_id(run_id: str | None) -> str:
-    candidate = (run_id or "").strip()
-    return candidate or new_run_id()
+    """Validate a caller-supplied run ID and generate one when omitted.
+
+    Run IDs are used in logs, persisted rows, and evidence correlation, so they are
+    restricted to a safe, length-bounded character set. Invalid identifiers raise a
+    structured ``validation_error`` instead of being silently accepted.
+    """
+    if run_id is None:
+        return new_run_id()
+    if not isinstance(run_id, str):
+        raise AgentInputError(
+            "run_id must be a string",
+            code=ErrorCode.VALIDATION_ERROR,
+            details={"field": "run_id", "expected": "string"},
+        )
+    candidate = run_id.strip()
+    if not candidate:
+        return new_run_id()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", candidate):
+        raise AgentInputError(
+            "run_id must be 1-128 characters using letters, digits, '.', '_', ':' or '-'.",
+            code=ErrorCode.VALIDATION_ERROR,
+            details={"field": "run_id"},
+        )
+    return candidate
+
+
+_PARAMETER_KEYS = frozenset(
+    {
+        "use_model",
+        "include_product_discovery",
+        "product_discovery",
+        "category",
+        "required_attributes",
+        "max_price",
+    }
+)
+_BOOLEAN_PARAMETERS = frozenset({"use_model", "include_product_discovery"})
+_MAPPING_PARAMETERS = frozenset({"product_discovery", "required_attributes"})
+
+
+def _invalid_parameters(message: str, field: str) -> AgentInputError:
+    return AgentInputError(
+        message,
+        code=ErrorCode.VALIDATION_ERROR,
+        details={"field": f"parameters.{field}"},
+    )
 
 
 def _validate_parameters(parameters: dict[str, Any] | None) -> dict[str, Any]:
-    return dict(parameters or {})
+    """Validate optional MCP tool parameters with structured errors.
+
+    Unknown or mistyped controls are rejected rather than silently ignored so a
+    caller cannot believe a requested option took effect when it did not.
+    """
+    if parameters is None:
+        return {}
+    if not isinstance(parameters, dict):
+        raise AgentInputError(
+            "parameters must be a JSON object",
+            code=ErrorCode.VALIDATION_ERROR,
+            details={"field": "parameters", "expected": "object"},
+        )
+    validated: dict[str, Any] = {}
+    for key, value in parameters.items():
+        if not isinstance(key, str) or not key.strip():
+            raise _invalid_parameters("parameter names must be non-empty strings", "key")
+        name = key.strip()
+        if name not in _PARAMETER_KEYS:
+            raise _invalid_parameters(
+                f"unsupported parameter {name!r}; allowed: {', '.join(sorted(_PARAMETER_KEYS))}",
+                name,
+            )
+        if name in _BOOLEAN_PARAMETERS:
+            if not isinstance(value, bool):
+                raise _invalid_parameters(f"{name!r} must be a boolean", name)
+        elif name in _MAPPING_PARAMETERS:
+            if not isinstance(value, dict):
+                raise _invalid_parameters(f"{name!r} must be an object", name)
+        elif name == "category" and not isinstance(value, str):
+            raise _invalid_parameters("'category' must be a string", name)
+        elif name == "max_price" and (
+            isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal))
+        ):
+            raise _invalid_parameters("'max_price' must be a string or number", name)
+        validated[name] = value
+    return validated
 
 
 def _validate_governance_dependencies(

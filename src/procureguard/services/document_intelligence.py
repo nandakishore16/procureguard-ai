@@ -32,6 +32,7 @@ from procureguard.schemas.findings import EscalationCode
 from procureguard.schemas.procurement import ProcurementDocument, ProcurementPack
 from procureguard.services.confidence import build_confidence, make_escalation, make_finding
 from procureguard.services.evidence import page_evidence_id
+from procureguard.services.fact_validation import value_supported_by_text
 from procureguard.services.gemini import GeminiStructuredExtractor, StructuredExtractor
 from procureguard.services.outcome import AgentOutcome
 
@@ -173,17 +174,35 @@ _EXPECTED_LABELS: dict[str, tuple[str, ...]] = {
 _NON_BLOCKING_MISSING = {"unit_price", "delivery_date", "currency"}
 
 
+def _normalize_model_value(fact_type: FactType, value: str) -> str:
+    if fact_type == FactType.PRICE:
+        return _norm_money(value) or value.strip()
+    if fact_type == FactType.QUANTITY:
+        return _norm_decimal(value) or value.strip()
+    if fact_type == FactType.PRODUCT:
+        return _norm_product(value)
+    return value.strip()
+
+
 def _extract_page_facts(
     document: ProcurementDocument, page_text: str, page: int
-) -> list[ExtractedFact]:
+) -> tuple[list[ExtractedFact], list[str]]:
     page_evidence = page_evidence_id(document.document_id, page)
     facts: list[ExtractedFact] = []
+    rejected: list[str] = []
     counter = 0
     for pattern in _PATTERNS:
         for match in pattern.regex.finditer(page_text):
             raw = match.group(1) if match.groups() else match.group(0)
             value = pattern.normalizer(raw)
             if value is None:
+                continue
+            quote = match.group(0).strip()
+            if not value_supported_by_text(pattern.fact_type, raw.strip(), value, quote):
+                rejected.append(
+                    f"deterministic value for {pattern.label!r} is not supported by its "
+                    "source sentence"
+                )
                 continue
             counter += 1
             facts.append(
@@ -195,9 +214,11 @@ def _extract_page_facts(
                     normalized_value=value,
                     document_id=document.document_id,
                     evidence_ids=[page_evidence],
+                    page=page,
+                    source_quote=quote,
                 )
             )
-    return facts
+    return facts, rejected
 
 
 def _model_facts_for_document(
@@ -230,15 +251,24 @@ def _model_facts_for_document(
         if fact.quote.casefold() not in source_text.casefold():
             rejected.append(f"model quote cannot be matched on page {fact.page}")
             continue
+        normalized = _normalize_model_value(fact.fact_type, fact.value)
+        if not value_supported_by_text(fact.fact_type, fact.value, normalized, fact.quote):
+            rejected.append(
+                f"model value for {fact.label!r} is not supported by the cited quote "
+                f"on page {fact.page}"
+            )
+            continue
         facts.append(
             ExtractedFact(
                 fact_id=f"fact:{document.document_id}:model:{index}",
                 fact_type=fact.fact_type,
                 label=fact.label,
                 value=fact.value,
-                normalized_value=fact.value,
+                normalized_value=normalized,
                 document_id=document.document_id,
                 evidence_ids=[page_evidence_id(document.document_id, fact.page)],
+                page=fact.page,
+                source_quote=fact.quote,
             )
         )
         if fact.confidence is not None:
@@ -286,6 +316,7 @@ def extract_documents(
     expected_found = 0
     total_facts = 0
     valid_facts = 0
+    rejected_total = 0
 
     for document in pack.documents:
         if not document.pages:
@@ -316,9 +347,13 @@ def extract_documents(
             continue
 
         facts: list[ExtractedFact] = []
+        document_rejected = 0
         for page in document.pages:
-            page_facts = _extract_page_facts(document, page.text, page.page_number)
+            page_facts, page_rejected = _extract_page_facts(
+                document, page.text, page.page_number
+            )
             facts.extend(page_facts)
+            document_rejected += len(page_rejected)
 
         if use_model and resolved_extractor is not None:
             try:
@@ -326,6 +361,18 @@ def extract_documents(
                     document, resolved_extractor
                 )
             except (ValidationError, ValueError, TypeError, ModelOutputInvalidError):
+                model_results.append(
+                    {
+                        "model": resolved_settings.gemini_model,
+                        "prompt_version": PROMPT_VERSION,
+                        "input_tokens": None,
+                        "output_tokens": None,
+                        "error": "model output failed validation",
+                        "error_code": "model_output_invalid",
+                        "attempted": True,
+                        "succeeded": False,
+                    }
+                )
                 escalations.append(
                     make_escalation(
                         code=EscalationCode.MODEL_OUTPUT_REJECTED,
@@ -390,6 +437,7 @@ def extract_documents(
                         existing.add(key)
                 for reason in rejected:
                     rejected_model_facts += 1
+                    document_rejected += 1
                     escalations.append(
                         make_escalation(
                             code=EscalationCode.INVALID_EVIDENCE,
@@ -442,14 +490,22 @@ def extract_documents(
         all_facts.extend(facts)
         total_facts += len(facts)
         valid_facts += sum(1 for fact in facts if fact.evidence_ids)
+        rejected_total += document_rejected
 
+        extraction_quality = (
+            len(facts) / (len(facts) + document_rejected)
+            if (facts or document_rejected)
+            else 0.0
+        )
         doc_confidence = build_confidence(
             source_completeness=(
-                (len(expected) - len(missing_labels)) / len(expected) if expected else 1.0
+                (len(expected) - len(missing_labels)) / len(expected)
+                if expected
+                else (1.0 if facts else 0.0)
             ),
-            extraction_quality=1.0,
+            extraction_quality=extraction_quality,
             rule_coverage=1.0 if facts else 0.0,
-            cross_source_consistency=1.0,
+            cross_source_consistency=max(0.0, 1.0 - 0.25 * document_rejected),
         )
         if facts:
             findings.append(
@@ -486,11 +542,18 @@ def extract_documents(
             )
 
     average_signal = sum(model_signals) / len(model_signals) if model_signals else None
+    overall_extraction_quality = (
+        valid_facts / (valid_facts + rejected_total) if (valid_facts or rejected_total) else 0.0
+    )
+    overall_rule_coverage = valid_facts / total_facts if total_facts else 0.0
     overall_confidence = build_confidence(
         source_completeness=(expected_found / expected_total if expected_total else 1.0),
-        extraction_quality=1.0,
-        rule_coverage=(valid_facts / total_facts if total_facts else 0.0),
-        cross_source_consistency=max(0.0, 1.0 - 0.2 * rejected_model_facts),
+        extraction_quality=overall_extraction_quality,
+        rule_coverage=overall_rule_coverage,
+        cross_source_consistency=max(
+            0.0,
+            1.0 - 0.2 * rejected_model_facts - 0.05 * (rejected_total - rejected_model_facts),
+        ),
         model_signal=average_signal,
     )
 
@@ -500,13 +563,6 @@ def extract_documents(
         status = AgentStatus.INSUFFICIENT_EVIDENCE
     else:
         status = AgentStatus.OK
-
-    payload = DocumentIntelligencePayload(
-        documents=document_results,
-        fact_count=len(all_facts),
-        missing_information=missing_information,
-        model_used=bool(model_results),
-    )
 
     model_result = None
     if model_results:
@@ -541,12 +597,16 @@ def extract_documents(
     model_succeeded = any(not (isinstance(r, dict) and r.get("error")) for r in model_results)
     model_failed = any(isinstance(r, dict) and r.get("error") for r in model_results)
 
-    # Reflect actual model usage in payload.
+    # Reflect actual model usage in the payload. Attempted is distinct from
+    # succeeded: a rejected/failed call must remain visible in telemetry.
     payload = DocumentIntelligencePayload(
         documents=document_results,
         fact_count=len(all_facts),
         missing_information=missing_information,
         model_used=model_succeeded,
+        model_attempted=model_attempted,
+        model_succeeded=model_succeeded,
+        model_failed=model_failed,
     )
 
     return AgentOutcome(

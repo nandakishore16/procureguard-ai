@@ -32,7 +32,12 @@ class FactType(StrEnum):
 
 
 class ExtractedFact(StrictModel):
-    """A normalized fact with exact source evidence."""
+    """A normalized fact with exact source evidence.
+
+    ``source_quote`` and ``page`` preserve the exact snippet and location a fact was
+    derived from. Downstream validation uses them to prove the claimed value is
+    supported by the cited source text, not merely that an evidence ID exists.
+    """
 
     fact_id: str = Field(min_length=1)
     fact_type: FactType
@@ -41,6 +46,8 @@ class ExtractedFact(StrictModel):
     normalized_value: str | None = None
     document_id: str = Field(min_length=1)
     evidence_ids: list[str] = Field(min_length=1)
+    page: int | None = Field(default=None, ge=1)
+    source_quote: str | None = None
     assumptions: list[str] = Field(default_factory=list)
 
 
@@ -58,12 +65,20 @@ class DocumentExtraction(StrictModel):
 
 
 class DocumentIntelligencePayload(StrictModel):
-    """Document Intelligence output."""
+    """Document Intelligence output.
+
+    ``model_used`` means at least one model call succeeded. The explicit
+    attempted/succeeded/failed flags keep an audit trail when a call was attempted
+    but rejected or failed.
+    """
 
     documents: list[DocumentExtraction] = Field(default_factory=list)
     fact_count: int = Field(default=0, ge=0)
     missing_information: list[str] = Field(default_factory=list)
     model_used: bool = False
+    model_attempted: bool = False
+    model_succeeded: bool = False
+    model_failed: bool = False
 
 
 class BidLineEvaluation(StrictModel):

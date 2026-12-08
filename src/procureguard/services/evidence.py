@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from procureguard.core.errors import ErrorCode, EvidenceValidationError
-from procureguard.schemas.common import utc_now
+from procureguard.schemas.common import AgentName, utc_now
 from procureguard.schemas.envelope import AgentResult
 from procureguard.schemas.evidence import EvidenceRecord, EvidenceRef
 from procureguard.schemas.findings import Contradiction, Escalation, Finding
@@ -217,10 +217,41 @@ class EvidenceLedger:
                 )
 
     def validate_result(self, result: AgentResult) -> None:
-        """Validate every evidence citation in an agent result."""
+        """Validate every evidence citation in an agent result.
+
+        For Document Intelligence results this also proves each extracted value is
+        supported by its cited source text, not merely that an evidence ID exists.
+        """
         self.validate_findings(result.findings)
         self.validate_escalations(result.escalations)
         self.validate_contradictions(result.contradictions)
+        self._validate_fact_values(result)
+
+    def _validate_fact_values(self, result: AgentResult) -> None:
+        if result.agent_name != AgentName.DOCUMENT_INTELLIGENCE:
+            return
+        # Imported lazily to avoid a module import cycle (fact_validation uses this
+        # module for the ledger type).
+        from pydantic import ValidationError
+
+        from procureguard.schemas.agents import DocumentIntelligencePayload
+        from procureguard.services.fact_validation import validate_extracted_facts
+
+        try:
+            payload = DocumentIntelligencePayload.model_validate(result.payload)
+        except ValidationError:
+            return
+        issues = validate_extracted_facts(payload, self)
+        if issues:
+            raise EvidenceValidationError(
+                "extracted fact values are not supported by their cited evidence",
+                details={
+                    "value_issues": [
+                        {"fact_id": fact_id, "reasons": reasons} for fact_id, reasons in issues
+                    ]
+                },
+                code=ErrorCode.EVIDENCE_QUOTE_MISMATCH,
+            )
 
 
 def _record(
