@@ -108,11 +108,7 @@ def validate_fact_against_ledger(fact: ExtractedFact, ledger: EvidenceLedger) ->
             reasons.append(f"cited evidence {evidence_id!r} is not in the supplied pack")
             continue
         records.append(record)
-        if (
-            fact.page is not None
-            and record.page is not None
-            and fact.page != record.page
-        ):
+        if fact.page is not None and record.page is not None and fact.page != record.page:
             reasons.append(
                 f"fact page {fact.page} does not match cited evidence page {record.page}"
             )
@@ -133,9 +129,7 @@ def validate_fact_against_ledger(fact: ExtractedFact, ledger: EvidenceLedger) ->
         return reasons
 
     if not any(
-        value_supported_by_text(
-            fact.fact_type, fact.value, fact.normalized_value, record.content
-        )
+        value_supported_by_text(fact.fact_type, fact.value, fact.normalized_value, record.content)
         for record in records
     ):
         reasons.append("claimed value is not supported by the cited evidence content")

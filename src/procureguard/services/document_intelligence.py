@@ -349,9 +349,7 @@ def extract_documents(
         facts: list[ExtractedFact] = []
         document_rejected = 0
         for page in document.pages:
-            page_facts, page_rejected = _extract_page_facts(
-                document, page.text, page.page_number
-            )
+            page_facts, page_rejected = _extract_page_facts(document, page.text, page.page_number)
             facts.extend(page_facts)
             document_rejected += len(page_rejected)
 
@@ -493,9 +491,7 @@ def extract_documents(
         rejected_total += document_rejected
 
         extraction_quality = (
-            len(facts) / (len(facts) + document_rejected)
-            if (facts or document_rejected)
-            else 0.0
+            len(facts) / (len(facts) + document_rejected) if (facts or document_rejected) else 0.0
         )
         doc_confidence = build_confidence(
             source_completeness=(

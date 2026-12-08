@@ -2,30 +2,20 @@
 
 **Challenge:** Kaya AI Grand Challenge 2026, Track 03 — Vertical Agents
 **Official brief:** <https://kaya-ai-grand-challenge.devpost.com/>
-**Submission deadline:** December 6, 2026, 11:45 PM IST
+**Submission deadline:** December 8, 2026, 11:59 PM IST
 **Current status (December 7, 2026, verified):** Phases 1-2 verified. Phase 3 deterministic
-Document Intelligence is implemented; Gemini-assisted extraction was verified live (limited paid calls) with
-gemini-3.5-flash-lite (partial provider failures handled safely). Phases 4-5 specialist services and
-LangGraph workflow are implemented. Phase 6 MCP server (7 read-only tools, real FastMCP in-process client tests
-and external stdio client demo) and FastAPI analysis/dataset/run/review/upload routes are implemented.
-Phase 7 SQLite persistence and local telemetry are implemented; Langfuse integration code is implemented/config-gated
-(external dashboard/export not verified). Gradio reviewer UI (6 tabs) is implemented and UI rendering/field-mapping
-defects were resolved. Dockerfile/docker-compose are provided; Docker image build/runtime not verified.
-Local verification: 140 passed, 1 warning (non-blocking third-party FastAPI/OpenTelemetry deprecation),
+The December 8 Phase B enhancement verifies assessment from supported uploaded
+documents through REST, MCP and Gradio. Price, technical rating and delivery
+mutations change downstream outputs. Catalog suitability and reviewer mitigation
+are implemented. The separate synthetic holdout measured 8/8 correct
+recommendations, 9/9 correct citations and 3/3 safe abstentions. The first run
+scored 8/9 citations because the lead-time excerpt omitted its units. The
+extractor now retains the full source line. The expected outcomes were unchanged.
+[Evaluation report](docs/evaluation-report.md)
 
-uff check . pass, 
-uff format --check . pass, pip check no broken requirements.
-Deterministic evaluation: 8/8 scenarios passed (docs/evaluation-report.md).
-Live Gemini recorded (full workflow, Gemini-assisted): 5 model calls attempted, 970 input tokens, 2222 output tokens,
-estimated cost USD 0.005846; partial provider failures handled safely. Separate Document Intelligence Gemini-assisted
-run latency: 36.57 seconds (recorded). Full-workflow latency not separately recorded. No direct Kaya Amber integration tested.
-
-The roadmap is ordered by dependency, not by calendar. Each phase has a gate: do
-not start the next phase until the acceptance criteria are verified. In the final
-24 hours, protect the last verified end-to-end path and cut optional polish rather
-than adding unverified infrastructure.
-
----
+Docker build and runtime, external Langfuse export and direct Kaya Amber
+integration remain unverified. The latest live Gemini attempt returned an
+authentication or permission failure and safely withheld a recommendation.
 
 ## Phase 1 — Foundation, configuration, and health
 
@@ -334,17 +324,17 @@ to a human reviewer with an auditable decision.
 
 **Acceptance criteria**
 
-- [ ] An external MCP client can discover and call each specialist independently.
-- [ ] All tool inputs/outputs validate against shared schemas; malformed inputs return
+- [x] An external MCP client can discover and call each specialist independently.
+- [x] All tool inputs/outputs validate against shared schemas; malformed inputs return
       structured errors.
-- [ ] One full synthetic scenario runs end-to-end with evidence and escalation.
+- [x] One full synthetic scenario runs end-to-end with evidence and escalation.
 - [ ] Telemetry shows tokens, estimated cost, and latency per model call.
 - [ ] Langfuse failure does not break analysis (local fallback works).
 - [ ] Docker image builds and the health check passes inside the container.
-- [ ] `pytest` passes, including contract and end-to-end tests.
+- [x] `pytest` passes, including contract and end-to-end tests.
 - [ ] No secrets, real transactions, or fabricated facts exist in the repository or
       demo.
-- [ ] README clearly labels synthetic data and states what is and is not implemented.
+- [x] README clearly labels synthetic data and states what is and is not implemented.
 
 ---
 
@@ -352,7 +342,7 @@ to a human reviewer with an auditable decision.
 
 | # | Deliverable | Target phase | Status |
 |---|---|---|---|
-| 1 | Five specialist agents, each independently callable via MCP | 3–8 | Python entry points complete; MCP registration pending |
+| 1 | Five specialist agents, each independently callable via MCP | 3–8 | Six tools externally discoverable plus one workflow tool |
 | 2 | Shared validated JSON input/output schemas | 2 | Complete (verified 2026-12-05) |
 | 3 | Document/page/row evidence references on material claims | 2–7 | Complete (verified 2026-12-05) |
 | 4 | Evidence-based confidence scores | 2–7 | Complete (verified 2026-12-05) |
@@ -360,18 +350,18 @@ to a human reviewer with an auditable decision.
 | 6 | No fabricated facts, vendors, IDs, or citations | All | Guardrails and tests (verified 2026-12-05) |
 | 7 | Explicitly labeled synthetic procurement datasets | 2 | Complete (verified 2026-12-05) |
 | 8 | Deterministic financial and compliance calculations | 4–7 | Complete (verified 2026-12-05) |
-| 9 | Model, token, cost, and latency tracking | 8 | Local telemetry complete; Langfuse pending |
+| 9 | Model, token, cost, and latency tracking | 8 | Local telemetry verified; external Langfuse export unverified |
 | 10 | Unseen-input support without hardcoded answers | 3–8 | Tested with unseen pack/suppliers (verified 2026-12-05) |
 | 11 | Read-only behavior; no real procurement transactions | All | Guardrails and tests (verified 2026-12-05) |
 | 12 | Secure environment variables; no committed secrets | 1 | Complete (verified 2026-12-05) |
-| 13 | FastAPI service and health endpoint | 1, 8 | Phase 1 complete; analysis endpoints pending |
-| 14 | LangGraph orchestration | 7 | Plain deterministic workflow complete; LangGraph pending |
-| 15 | SQLite persistence | 8 | Not started |
-| 16 | Gradio reviewer UI | 8 | Not started |
-| 17 | Langfuse observability integration | 8 | Not started |
-| 18 | Docker packaging | 8 | Not started |
-| 19 | Pytest coverage: unit, contract, integration, end-to-end | 1–8 | 108 tests passing (verified 2026-12-05) |
-| 20 | Documentation, demo script, and honest limitations | 8 | README/ROADMAP/AGENTS updated; demo script pending |
+| 13 | FastAPI service and health endpoint | 1, 8 | Health, analysis and upload endpoints verified |
+| 14 | LangGraph orchestration | 7 | LangGraph verified locally |
+| 15 | SQLite persistence | 8 | Verified locally |
+| 16 | Gradio reviewer UI | 8 | Verified locally |
+| 17 | Langfuse observability integration | 8 | Config-gated adapter; external export unverified |
+| 18 | Docker packaging | 8 | Dockerfile and Compose present; runtime unverified |
+| 19 | Pytest coverage: unit, contract, integration, end-to-end | 1–8 | See current held-out report for regression totals |
+| 20 | Documentation, demo script, and honest limitations | 8 | README, roadmap, operating instructions and demo updated |
 
 ## MVP cut line
 
@@ -383,7 +373,7 @@ If time is short, the minimum credible submission is:
 3. All five specialist agents plus Product Discovery registered as MCP tools, with
    malformed requests returning structured errors rather than fabricated results.
 4. Synthetic dataset, evidence validation, deterministic financial math, escalation,
-   telemetry, Docker, and an honest README. Docker and MCP registration remain to do.
+   telemetry and documentation. Docker runtime still requires verification.
 
 Never replace a missing agent with a fabricated answer just to make a demo look
 complete.

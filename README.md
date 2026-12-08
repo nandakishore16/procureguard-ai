@@ -3,23 +3,37 @@
 Evidence-backed multi-agent construction procurement intelligence for the
 **Kaya AI Grand Challenge 2026, Track 03 - Vertical Agents**.
 
-> **Current status (verified locally, December 7, 2026):** shared contracts, evidence ledger,
-> deterministic confidence, document ingestion, labeled synthetic procurement pack,
-> six independently callable agents, LangGraph orchestration, SQLite persistence,
-> FastAPI analysis/dataset/run/review/upload endpoints, FastMCP server with 7 read-only tools,
-> Gradio reviewer UI (6 tabs; rendering/field-mapping defects resolved), reproducible deterministic
-> evaluation runner/report, and lightweight Langfuse integration (config-gated) are implemented.
-> **Local verification:** 140 passed, 1 warning (third-party FastAPI/OpenTelemetry deprecation),
-> 
-uff check . pass, 
-uff format --check . pass, pip check no broken requirements.
-> **Deterministic evaluation:** 8/8 scenarios passed (docs/evaluation-report.md).
-> **Live Gemini (verified, limited paid calls):** model gemini-3.5-flash-lite. Recorded full
-> workflow (Gemini-assisted): 5 model calls attempted, 970 input tokens, 2222 output tokens,
-> estimated cost USD 0.005846; partial provider failures were handled safely (no fabricated tokens/costs/success).
-> Separate Document Intelligence Gemini-assisted run latency: 36.57 seconds (recorded). Full-workflow latency was not separately recorded.
-> **MCP:** external stdio client integration verified (scripts/mcp_client_demo.py, 7 tools discovered).
-> **Not verified:** Langfuse external dashboard/export, Docker image build/runtime, direct Kaya Amber integration.
+## Phase B status
+
+The enhancement branch supports bundled synthetic datasets, custom procurement
+JSON and supported document uploads. Six specialists are independently callable
+through MCP. Gradio and REST use the same evidence-backed assessment services.
+The regression suite passed **168/168** with one third-party OpenTelemetry
+deprecation warning. Ruff lint and formatting passed.
+
+The synthetic held-out suite measured **8/8 recommendations**, **9/9 source
+citations** and **3/3 safe abstentions**. The report lists expected and actual
+results, regression counts and measured latency. [Evaluation report](docs/evaluation-report.md)
+
+The external MCP stdio demo discovered seven tools and recommended
+`SUP-COBALT` for the bundled pack and `SYN-SUP-FEN` for the held-out document pack.
+Measured workflow latency was 456.181 ms and 221.543 ms, respectively.
+The mounted Gradio app returned HTTP 200. Its synthetic, custom JSON and upload
+callbacks completed and rendered the reviewer outputs. A REST upload of seven text-bearing PDFs also recommended
+`SYN-SUP-FEN` in 3,541.880 ms of workflow time. REST rejected an
+unsupported extension with HTTP 415 and returned `insufficient_evidence` for an
+explicit empty document list.
+
+On December 8, one live Gemini attempt using `gemini-3.5-flash-lite` was rejected
+for authentication or permission. The workflow returned `insufficient_evidence`
+after 3,386.160 ms. Provider token counts and estimated cost were unavailable.
+The December 7 live run remains historical evidence. It recorded 5 attempted
+calls, 970 input tokens, 2,222 output tokens and an estimated USD 0.005846 cost,
+with partial provider failures.
+
+Docker Compose configuration validation passed. The local Docker client reported that its engine
+pipe was unavailable, so image build and runtime remain unverified. External
+Langfuse export and direct Kaya Amber integration remain unverified.
 
 ## Problem statement and solution
 
@@ -55,7 +69,7 @@ recommendation that requires human review. It never issues purchase orders, cont
 - FastAPI endpoints: health, datasets, assessment, per-agent assessment endpoints, document upload, runs/events/findings/escalations/metrics/reviews.
 - FastMCP server (`python -m procureguard.mcp_server`) exposing 7 tools.
 - Gradio reviewer UI (`python -m procureguard.ui`) with 6 tabs.
-- Reproducible evaluation runner (`src/procureguard/ui/evaluation.py`) and generated report (`docs/evaluation-report.*`).
+- Reproducible held-out evaluation (`scripts/evaluate_holdout.py`) and generated Markdown and JSON reports.
 - External MCP stdio client demo (`scripts/mcp_client_demo.py`).
 
 ## Architecture
@@ -212,13 +226,13 @@ Governance fails closed: critical unresolved gaps prevent approval and require h
 
 - **Local telemetry (verified):** per-run/agent latency, status, model calls, token counts (only when provider reports), configured-cost estimate, validation outcome, escalation counts; persisted in SQLite.
 - **Langfuse (implemented, config-gated):** optional trace/span export of safe metadata only (no document contents/secrets). Requires valid `LANGFUSE_*` settings; local telemetry remains fallback. External dashboard export not independently verified in this session.
-- **Evaluation (verified):** `docs/evaluation-report.md` / `.json` generated from actual deterministic scenario runs (normal synthetic, unseen suppliers, missing prices, compliance violation, delivery delay, contradictory evidence, malformed request rejection, evidence-integrity/governance safety). This is not a real-world accuracy benchmark.
+- **Evaluation:** Manually specified outcomes cover unseen suppliers, commercial exclusions, compliance and delivery changes, unsupported data, catalog unit conversion, and safe abstention. The Gradio Evaluation tab reruns the frozen synthetic cases. [Evaluation report](docs/evaluation-report.md)
 
 ## Model configuration and cost estimation
 
 Gemini is optional and config-gated via `.env` (`GEMINI_API_KEY` / `GOOGLE_API_KEY`, `GEMINI_MODEL`, temperature/tokens/timeout, pricing).
 No key is required for deterministic tests. Cost is estimated only from provider-reported token usage and configured per-million USD prices;
-missing pricing/usage is shown as unavailable/zero-config, never invented. Live Gemini call was **not verified** in this session because no API key was configured.
+Unavailable provider usage remains null. Estimated cost uses the configured rates only when reported input and output token counts are available.
 
 ## Security and governance controls
 
@@ -266,3 +280,18 @@ formats, uncertain product mappings, and conflicting quotation revisions require
 review. Optional model assistance is limited to quotations without recognized
 line layouts. Accepted price values require a quoted unit-price expression and
 still pass deterministic pack and bid validation.
+
+### Reviewer mitigation and catalog suitability
+
+Catalog queries accept mandatory `required_attributes` and optional
+`optional_attributes` mappings. For example, use `{"rating": ">=500 kVA"}` as a
+mandatory constraint and `{"transfer": "<=0.02 s"}` as an optional preference.
+Discovery compares supported compatible units and reports suitable, partial,
+failed and insufficient-evidence outcomes against the supplied catalog. Product
+suitability covers the specified attributes. It does not certify substitution,
+availability or full technical equivalence.
+
+The reviewer interface shows corrective actions alongside escalations, including
+priority, source evidence, and supplier and finding IDs when identifiable. A
+pack-wide gap can have no attributable supplier. Review and remediation remain
+advisory.

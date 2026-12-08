@@ -17,7 +17,7 @@ agents through **MCP**, receive **validated structured JSON**, and obtain
 buyer: it must never issue purchase orders, contact vendors, submit bids, or perform
 any other real procurement transaction.
 
-**Submission deadline: December 6, 2026, 11:45 PM IST.**
+**Submission deadline: December 8, 2026, 11:59 PM IST.**
 
 ## 2. Product scope
 
@@ -147,10 +147,21 @@ a FastMCP server exposing 7 read-only tools, and a Gradio reviewer UI (src/procu
 External MCP stdio client integration is verified (scripts/mcp_client_demo.py).
 UI rendering and field-mapping defects reported in manual review were resolved.
 
-Verified (December 7, 2026): 140 automated tests passed; 8/8 deterministic evaluation scenarios passed; Ruff checks passed.
-Live Gemini-assisted execution was verified with configured model gemini-3.5-flash-lite (limited paid calls): recorded full workflow used 5 model calls attempted, 970 input tokens, 2222 output tokens, estimated cost USD 0.005846; partial provider failures were handled safely. Separate Document Intelligence Gemini-assisted run latency: 36.57 seconds (recorded). Full-workflow latency was not separately recorded.
+Phase B verification (December 8, 2026) covers the supplied-document REST,
+MCP and Gradio paths, document-driven recommendation changes, catalog constraint
+assessment, and reviewer mitigation. All 168 regression tests and Ruff checks passed.
+The held-out report records actual regression
+counts, source citation checks, recommendations, safe abstentions and latency.
+[Held-out evaluation](docs/evaluation-report.md)
 
-Not verified: Langfuse external dashboard/export, Docker image build/runtime. No direct Kaya Amber integration was tested. These unverified items must not be described as complete.
+On December 7 the configured Gemini model `gemini-3.5-flash-lite` recorded
+5 attempted calls, 970 input tokens, 2,222 output tokens and a USD 0.005846
+estimated cost in a workflow with partial provider failures. On December 8 one
+live request returned an authentication or permission failure with no usage
+reported. The Phase B integration is also covered by an injected extractor test.
+
+Docker build and runtime, external Langfuse export, and direct Kaya Amber
+integration remain unverified.
 
 ## 6. Shared contract rules
 
@@ -300,13 +311,14 @@ infrastructure:
   `recommend_for_review` rather than an autonomous award.
 - Product Discovery (secondary) filters and scores only supplied catalog entries.
 
-Shared contracts, evidence IDs, deterministic confidence, ingestion (PDF via
-`import pymupdf`, CSV, XLSX, JSON, text), telemetry, and a labeled synthetic
-procurement pack are implemented. `pytest` and `ruff check` pass locally without
-network access. The following remain future work and must not be claimed as
-complete: MCP tool registration, FastAPI analysis endpoints, LangGraph orchestration,
-SQLite persistence, Gradio reviewer UI, Langfuse integration, Docker packaging, and a
-live Gemini call verified against a real credential.
+Shared contracts, evidence IDs, deterministic confidence, ingestion, telemetry,
+MCP registration, FastAPI routes, LangGraph, SQLite and the Gradio reviewer are
+implemented. Document normalization supports labeled text and recognized tables
+with explicit commercial and technical fields. Keep arbitrary layouts, OCR,
+ambiguous line mappings and contradictory revisions subject to human review.
+Product Discovery assesses mandatory and optional catalog attributes with
+unit-aware rules. Mitigations link validated supplier, finding and source evidence
+where available.
 
 When in doubt: preserve evidence integrity, fail toward human review, and report
 only what has actually been verified.

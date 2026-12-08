@@ -142,9 +142,7 @@ def load_pack_from_dir(pack_dir: str | Path) -> ProcurementPack:
                 "source_mode": "bundled_documents",
                 "extraction_status": build.status,
                 "extraction_summary": build.summary,
-                "extraction_issues": [
-                    issue.model_dump(mode="json") for issue in build.issues
-                ],
+                "extraction_issues": [issue.model_dump(mode="json") for issue in build.issues],
                 "warning": (
                     "SYNTHETIC DATA: all vendors, product identifiers, prices, and dates "
                     "are fictional and must not be treated as real supplier data."

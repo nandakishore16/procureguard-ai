@@ -30,4 +30,32 @@
 
 ## 4:40-5:00 Close
 - Safety: synthetic data labeled, secrets external, no autonomous procurement actions.
-- Limits stated honestly: live Gemini/Langfuse export/Docker runtime not verified in this session; local deterministic path verified.
+
+## Phase B upload demonstration
+
+Create the labeled synthetic files from the held-out corpus in PowerShell.
+
+```powershell
+$fixture = Get-Content -Raw datasets/synthetic/evaluation-holdout/synthetic-holdout.json | ConvertFrom-Json
+$uploadDemoDir = New-Item -ItemType Directory -Force artifacts/demo-uploads
+foreach ($source in $fixture.sources.PSObject.Properties) {
+    [IO.File]::WriteAllText((Join-Path $uploadDemoDir.FullName $source.Name), $source.Value)
+}
+```
+
+Upload those seven files to Gradio, preview extraction, and run the assessment.
+Confirm Fenridge (`SYN-SUP-FEN`) ranks first at USD 161.00 versus Larkhaven at
+USD 200.50. Both fictional suppliers are compliant and on time. In a copy of
+`synthetic-quotation-fen.txt`, append an exclusion costing USD 40.51 to its
+freight clause. Replace the original quote in that run. Fenridge now evaluates
+to USD 201.51 and the recommendation changes to Larkhaven. Restoring the original
+quote and changing its 4-week lead time to 12 weeks also selects Larkhaven.
+
+Use the Evidence & Human Review tab to inspect the source and corrective action
+for a missing price or conflicting quotation. Use the Evaluation tab to show
+the expected and actual outcomes. The stdio demo exercises both the bundled
+case and the ingested synthetic documents.
+
+The current live Gemini request was rejected for authentication or permission.
+Show the deterministic path and its measured latency. Docker runtime and
+external Langfuse export remain unverified.
